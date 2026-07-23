@@ -54,5 +54,6 @@ export interface PlayStoreConfig {
   autoGenerateOnFetch: boolean;
   replyTone: 'Professional' | 'Empathetic & Friendly' | 'Concise & Direct' | 'Technical Support';
   serviceAccountJson?: string;
+  storageBucketUri?: string;
   isMockMode: boolean;
 }

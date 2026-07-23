@@ -54,6 +54,7 @@ The **Play Store AI Review & Reply Manager** is a Next.js application designed f
 
 ## 🤖 API Endpoints
 
+- `POST /api/fetch-bucket-reviews`: Downloads and parses all historical review CSV report files directly from Google Cloud Storage URI (`gs://pubsite_prod_rev_.../reviews/`) using `@google-cloud/storage`.
 - `POST /api/fetch-reviews`: Fetches live Play Store user reviews via `androidpublisher.reviews.list` with full page token pagination and zero-cost auto-translation.
 - `POST /api/fetch-patchnotes`: Fetches live and historical release changelogs from Google Play Console tracks.
 - `POST /api/list-apps`: Discovers authorized applications listed under the Service Account.
@@ -76,6 +77,8 @@ The **Play Store AI Review & Reply Manager** is a Next.js application designed f
 ├── src/
 │   ├── app/
 │   │   ├── api/
+│   │   │   ├── fetch-bucket-reviews/
+│   │   │   │   └── route.ts          # Google Cloud Storage bucket URI reviews fetcher & parser
 │   │   │   ├── fetch-patchnotes/
 │   │   │   │   └── route.ts          # Official Google Play Console release patch notes API
 │   │   │   ├── fetch-reviews/
@@ -102,6 +105,7 @@ The **Play Store AI Review & Reply Manager** is a Next.js application designed f
 │   ├── data/
 │   │   └── mockData.ts               # Pure state initializers (empty default arrays)
 │   ├── lib/
+│   │   ├── csvParser.ts              # Play Console CSV parser, package name filter & free translation
 │   │   └── languageUtils.ts          # ISO 639-1 language code formatting helper
 │   └── types/
 │       └── playstore.ts              # TypeScript interfaces

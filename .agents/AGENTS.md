@@ -41,4 +41,17 @@
 8. **Contextual AI Prompts & Omission Constraints**:
    - All AI reply generation in `src/app/api/generate-reply/route.ts` passes user rating, user name, and active release patch notes.
    - Explicit instruction enforced: Do NOT include app version numbers, build numbers, device model names, or Android OS versions in the generated response text.
+
+9. **Cloud Storage URI Sync & CSV Historical Import**:
+   - `/api/fetch-bucket-reviews` connects via `@google-cloud/storage` to user's `gs://pubsite_prod_rev_.../reviews/` URI using Service Account JSON.
+   - Parses all historical monthly CSV review reports without arbitrary limits and auto-translates foreign reviews at zero cost.
+   - Enforces package name filtering (`config.packageName`) on both bucket file paths and CSV rows to isolate reviews to the target app.
+
+10. **Dual-Key Review Deduplication**:
+    - All review merging strictly deduplicates by **Review ID** and **Content Signature** (`authorName_reviewText_reviewDate`) to prevent duplicates when re-fetching or re-syncing.
+    - Includes a one-click **Deduplicate Storage** action in the filter bar and auto-deduplicates on mount.
+
+11. **Modern Filter Bar & Card Layout**:
+    - The filter bar uses a glassmorphism container (`bg-card/70 backdrop-blur-md`) with icons on all controls, status badges, and rounded count pills (`Showing X of Y reviews`).
+    - Developer reply cards are positioned above the AI generator in `ReviewCard.tsx` with formatted timestamp and live reply text safely extracted.
 <!-- END:nextjs-agent-rules -->

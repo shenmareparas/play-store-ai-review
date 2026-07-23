@@ -83,6 +83,11 @@ A Next.js application that fetches real live Google Play Store user reviews via 
    - Get your API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
    - Enter it into the **Settings** tab and click **Fetch Available Models**.
 
+3. **Export & Import Older Historical Reviews (CSV)**:
+   - Go to [Google Play Console](https://play.google.com/console) > **Download reports** > **Reviews** (or **Quality** > **Reviews** > **Export CSV**).
+   - Download your monthly or annual review report.
+   - Click **Import CSV** in the app's Reviews tab to load all historical reviews along with their official `Review ID`s for AI reply generation and pushing!
+
 ---
 
 ## 🛠️ Project Architecture

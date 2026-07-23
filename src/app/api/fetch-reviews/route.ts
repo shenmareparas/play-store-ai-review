@@ -54,9 +54,10 @@ export async function POST(req: Request) {
       auth,
     });
 
-    // Fetch live reviews from Google Play Console with full page token pagination
+    // Fetch live reviews from Google Play Developer API with full page token pagination
     let rawReviews: any[] = [];
     let pageToken: string | undefined = undefined;
+    const targetMaxResults = maxResults || 1000;
 
     do {
       const response: any = await androidpublisher.reviews.list({
@@ -69,15 +70,16 @@ export async function POST(req: Request) {
       rawReviews = rawReviews.concat(pageItems);
       pageToken = response.data.tokenPagination?.nextPageToken;
 
-      // Limit safety cap (up to 500 reviews across pages)
-      if (rawReviews.length >= 500) break;
+      // Limit safety cap (up to targetMaxResults or 5000 max)
+      if (rawReviews.length >= Math.min(targetMaxResults, 5000)) break;
     } while (pageToken);
 
     // Map official Google Play Developer API review response to app Review interface
     const reviews = await Promise.all(
       rawReviews.map(async (item) => {
         const userComment = item.comments?.[0]?.userComment;
-        const developerComment = item.comments?.[1]?.developerComment || item.comments?.find((c: any) => c.developerComment)?.developerComment;
+        const developerCommentObj = item.comments?.[1]?.developerComment || item.comments?.find((c: any) => c.developerComment)?.developerComment;
+        const developerCommentText = typeof developerCommentObj === 'string' ? developerCommentObj : developerCommentObj?.text;
 
         const deviceMetadata = userComment?.deviceMetadata;
         const appVersionName = userComment?.appVersionName || '1.0.2';
@@ -93,7 +95,7 @@ export async function POST(req: Request) {
           ? `Android SDK ${sdkVer}`
           : 'Android 16 (SDK 36)';
 
-        const isAlreadyReplied = !!developerComment;
+        const isAlreadyReplied = !!developerCommentObj || !!developerCommentText;
         const authorName = item.authorName || (userComment as any)?.authorName || 'Google Play User';
         const reviewerLanguage = userComment?.reviewerLanguage || 'English';
 
@@ -153,11 +155,11 @@ export async function POST(req: Request) {
             screenDensityDpi: deviceMetadata?.screenDensityDpi,
             cpuArchitecture: deviceMetadata?.cpuModel,
           },
-          status: isAlreadyReplied ? 'REPLIED' : 'PENDING',
-          pushedReply: developerComment ? {
-            text: developerComment.text || '',
-            pushedAt: developerComment.lastModified?.seconds 
-              ? new Date(Number(developerComment.lastModified.seconds) * 1000).toISOString()
+          status: (isAlreadyReplied || !!developerCommentText) ? 'REPLIED' : 'PENDING',
+          pushedReply: (developerCommentObj || developerCommentText) ? {
+            text: developerCommentText || (typeof developerCommentObj === 'string' ? developerCommentObj : ''),
+            pushedAt: (typeof developerCommentObj === 'object' && developerCommentObj?.lastModified?.seconds) 
+              ? new Date(Number(developerCommentObj.lastModified.seconds) * 1000).toISOString()
               : new Date().toISOString(),
             pushedBy: 'Google Play Console'
           } : undefined

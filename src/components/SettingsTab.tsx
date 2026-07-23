@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Key, Sliders, Check, ShieldCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { Key, Sliders, Check, ShieldCheck, HelpCircle } from 'lucide-react';
 import { PlayStoreConfig } from '@/types/playstore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 interface SettingsTabProps {
   config: PlayStoreConfig;
@@ -15,6 +16,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   const [modelInput, setModelInput] = useState(config.geminiModel || '');
   const [packageNameInput, setPackageNameInput] = useState(config.packageName);
   const [serviceAccountInput, setServiceAccountInput] = useState(config.serviceAccountJson || '');
+  const [storageBucketInput, setStorageBucketInput] = useState(config.storageBucketUri || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [fetchedModels, setFetchedModels] = useState<{ name: string; displayName: string }[]>([]);
@@ -23,8 +25,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   const [isDetectingApps, setIsDetectingApps] = useState(false);
   const [detectedApps, setDetectedApps] = useState<{ packageName: string; title?: string }[]>([]);
   const [detectStatus, setDetectStatus] = useState<string | null>(null);
-
-
 
   const handleFetchModels = async () => {
     if (!apiKeyInput.trim()) {
@@ -45,7 +45,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       const data = await res.json();
       if (data.success && data.models && data.models.length > 0) {
         setFetchedModels(data.models);
-        // Automatically set first model if current isn't in fetched list
         if (!data.models.some((m: any) => m.name === modelInput)) {
           setModelInput(data.models[0].name);
         }
@@ -66,7 +65,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       geminiApiKey: apiKeyInput,
       geminiModel: modelInput,
       packageName: packageNameInput,
-      serviceAccountJson: serviceAccountInput
+      serviceAccountJson: serviceAccountInput,
+      storageBucketUri: storageBucketInput
     });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
@@ -121,9 +121,37 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
         <CardContent className="px-6 pb-6">
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-foreground block mb-1.5">
-                Google Cloud Service Account Credentials (JSON)
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  Google Cloud Service Account Credentials (JSON)
+                </label>
+                <Dialog>
+                  <DialogTrigger render={
+                    <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground gap-1">
+                      <HelpCircle className="w-3 h-3 text-sky-400" /> How to get JSON
+                    </Button>
+                  } />
+                  <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                        <Key className="w-4 h-4 text-emerald-500" /> Getting Google Play Service Account JSON
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-muted-foreground pt-1">
+                        Follow these steps to create service account credentials with permissions to read reviews & post replies:
+                      </DialogDescription>
+                    </DialogHeader>
+                    <ol className="list-decimal list-inside space-y-2 text-xs text-muted-foreground pt-2 leading-relaxed">
+                      <li>Go to <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google Cloud Console</a> and create or select your project.</li>
+                      <li>Enable <strong>Google Play Android Developer API</strong> under <em>APIs & Services &gt; Library</em>.</li>
+                      <li>Go to <em>APIs & Services &gt; Credentials</em>, click <strong>Create Credentials &gt; Service Account</strong>.</li>
+                      <li>Under the service account's <strong>Keys</strong> tab, click <strong>Add Key &gt; Create new key (JSON)</strong> and download the file.</li>
+                      <li>In <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google Play Console</a> under <strong>Users & permissions</strong>, invite the service account email with <strong>Reply to reviews</strong> permission.</li>
+                      <li>Paste the downloaded JSON file content into this field.</li>
+                    </ol>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
               <textarea
                 rows={5}
                 value={serviceAccountInput}
@@ -151,6 +179,48 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
               {detectStatus && (
                 <p className="text-[11px] text-amber-400 mt-1.5 font-medium">{detectStatus}</p>
               )}
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  Play Console Cloud Storage Bucket URI (Copy Storage URI)
+                </label>
+                <Dialog>
+                  <DialogTrigger render={
+                    <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground gap-1">
+                      <HelpCircle className="w-3 h-3 text-sky-400" /> How to get Storage URI
+                    </Button>
+                  } />
+                  <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-sky-400" /> Copying Play Console Storage URI
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-muted-foreground pt-1">
+                        Google Play Console automatically exports reports into a Cloud Storage bucket:
+                      </DialogDescription>
+                    </DialogHeader>
+                    <ol className="list-decimal list-inside space-y-2 text-xs text-muted-foreground pt-2 leading-relaxed">
+                      <li>Go to <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google Play Console</a> and select your app.</li>
+                      <li>In the left sidebar, click <strong>Download reports</strong> &gt; <strong>Reviews</strong>.</li>
+                      <li>Click the <strong>Copy Cloud Storage URI</strong> button (e.g. <code className="font-mono text-[11px] bg-muted px-1 rounded">gs://pubsite_prod_rev_.../reviews/</code>).</li>
+                      <li>Paste the URI into this field. Your app will automatically fetch historical review CSVs directly from Google Cloud Storage!</li>
+                    </ol>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
+              <Input
+                type="text"
+                value={storageBucketInput}
+                onChange={(e) => setStorageBucketInput(e.target.value)}
+                placeholder="gs://pubsite_prod_rev_123456789/reviews/"
+                className="font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Allows automated one-click syncing of all historical monthly review CSV reports from your Google Cloud Storage bucket.
+              </p>
             </div>
 
             <div>
@@ -187,9 +257,36 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
             </div>
 
             <div>
-              <label className="text-xs font-medium text-foreground block mb-1.5">
-                Gemini API Key
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  Gemini API Key
+                </label>
+                <Dialog>
+                  <DialogTrigger render={
+                    <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground gap-1">
+                      <HelpCircle className="w-3 h-3 text-sky-400" /> How to get API Key
+                    </Button>
+                  } />
+                  <DialogContent className="max-w-md">
+                    <DialogHeader>
+                      <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                        <Sliders className="w-4 h-4 text-sky-400" /> Getting Your Gemini API Key
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-muted-foreground pt-1">
+                        Follow these steps to generate a free Gemini API key:
+                      </DialogDescription>
+                    </DialogHeader>
+                    <ol className="list-decimal list-inside space-y-2 text-xs text-muted-foreground pt-2 leading-relaxed">
+                      <li>Visit <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google AI Studio</a>.</li>
+                      <li>Sign in with your Google account.</li>
+                      <li>Click <strong>Create API Key</strong>.</li>
+                      <li>Copy the key and paste it into the <em>Gemini API Key</em> input field.</li>
+                      <li>Click <strong>Fetch Available Models</strong> to discover active Gemini models (`gemini-2.0-flash`, `gemini-1.5-pro`, etc.).</li>
+                    </ol>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
               <Input
                 type="password"
                 value={apiKeyInput}
@@ -253,40 +350,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
-
-      {/* Instructions Card for Google Play Developer API & Gemini Key */}
-      <Card className="border-muted-foreground/20 bg-muted/20">
-        <CardHeader className="p-6 pb-3">
-          <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <span>📖 How to Get Your Credentials</span>
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Follow these step-by-step instructions to connect your live app and AI model.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-6 pb-6 space-y-4 text-xs text-muted-foreground">
-          <div className="space-y-2">
-            <h4 className="font-semibold text-foreground text-xs">1. Google Play Developer Service Account JSON (For Live Reviews & Direct Replies):</h4>
-            <ol className="list-decimal list-inside space-y-1.5 pl-1 leading-relaxed">
-              <li>Go to <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" className="text-blue-500 underline">Google Cloud Console</a> and create or select your project.</li>
-              <li>Enable the <strong>Google Play Android Developer API</strong> under <em>APIs & Services &gt; Library</em>.</li>
-              <li>Go to <em>APIs & Services &gt; Credentials</em>, click <strong>Create Credentials &gt; Service Account</strong>.</li>
-              <li>Create the service account, go to its <strong>Keys</strong> tab, click <strong>Add Key &gt; Create new key (JSON)</strong>, and download the JSON file.</li>
-              <li>Go to <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="text-blue-500 underline">Google Play Console</a> under <strong>Users & permissions &gt; Invite new user</strong>.</li>
-              <li>Add the Service Account email (e.g., <code className="font-mono text-[11px] bg-muted px-1 rounded">your-service-account@project.iam.gserviceaccount.com</code>), grant <strong>Reply to reviews</strong> permission, and save.</li>
-              <li>Paste the full contents of the downloaded JSON file into the <em>Google Cloud Service Account Credentials</em> text area above.</li>
-            </ol>
-          </div>
-
-          <div className="pt-2 border-t border-border/60 space-y-2">
-            <h4 className="font-semibold text-foreground text-xs">2. Gemini API Key (For AI Replies):</h4>
-            <ol className="list-decimal list-inside space-y-1 pl-1 leading-relaxed">
-              <li>Visit <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-blue-500 underline">Google AI Studio</a>.</li>
-              <li>Click <strong>Create API Key</strong> and copy the key into the <em>Gemini API Key</em> field above.</li>
-            </ol>
-          </div>
         </CardContent>
       </Card>
     </div>

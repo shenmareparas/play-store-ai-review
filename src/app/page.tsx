@@ -8,7 +8,15 @@ import {
   Settings, 
   Search,
   RotateCcw,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Upload,
+  HelpCircle,
+  Trash2,
+  Loader2,
+  CloudDownload,
+  Filter,
+  Star,
+  CheckCircle2
 } from 'lucide-react';
 
 import { Review, ReleasePatchNote, PlayStoreConfig } from '@/types/playstore';
@@ -16,11 +24,13 @@ import { INITIAL_PATCH_NOTES } from '@/data/mockData';
 import { ReviewCard } from '@/components/ReviewCard';
 import { PatchNotesManager } from '@/components/PatchNotesManager';
 import { SettingsTab } from '@/components/SettingsTab';
+import { parsePlayConsoleCsv } from '@/lib/csvParser';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -35,16 +45,100 @@ export default function Home() {
   useEffect(() => {
     setIsMounted(true);
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('playstore_ai_patchnotes');
-      if (saved) {
+      const savedPatch = localStorage.getItem('playstore_ai_patchnotes');
+      if (savedPatch) {
         try {
-          setPatchNotes(JSON.parse(saved));
+          setPatchNotes(JSON.parse(savedPatch));
         } catch (e) {
           console.error('Failed to parse saved patch notes:', e);
         }
       }
+
+      const savedReviews = localStorage.getItem('playstore_ai_reviews');
+      if (savedReviews) {
+        try {
+          const rawList: Review[] = JSON.parse(savedReviews);
+          // Run deduplication pass on previously saved reviews
+          const map = new Map<string, Review>();
+          const signatureMap = new Map<string, string>();
+          const getSignature = (r: Review) => `${r.authorName}_${r.reviewText.trim()}_${r.reviewDate.substring(0, 10)}`;
+
+          rawList.forEach(r => {
+            const sig = getSignature(r);
+            const existingIdBySig = signatureMap.get(sig);
+            const targetId = map.has(r.id) ? r.id : existingIdBySig;
+
+            if (targetId && map.has(targetId)) {
+              const existing = map.get(targetId)!;
+              map.set(targetId, {
+                ...r,
+                id: targetId,
+                aiReply: existing.aiReply || r.aiReply,
+                pushedReply: existing.pushedReply || r.pushedReply,
+                status: existing.pushedReply || existing.status === 'REPLIED' ? 'REPLIED' : r.status
+              });
+            } else {
+              map.set(r.id, r);
+              signatureMap.set(sig, r.id);
+            }
+          });
+
+          const deduplicated = Array.from(map.values());
+          setReviews(deduplicated);
+          localStorage.setItem('playstore_ai_reviews', JSON.stringify(deduplicated));
+        } catch (e) {
+          console.error('Failed to parse saved reviews:', e);
+        }
+      }
     }
   }, []);
+
+  const updateAndSaveReviews = (updater: (prev: Review[]) => Review[]) => {
+    setReviews(prev => {
+      const next = updater(prev);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('playstore_ai_reviews', JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
+  const mergeReviews = (incomingReviews: Review[]) => {
+    updateAndSaveReviews(prev => {
+      const map = new Map<string, Review>();
+      const signatureMap = new Map<string, string>(); // content signature -> review ID
+
+      const getSignature = (r: Review) => `${r.authorName}_${r.reviewText.trim()}_${r.reviewDate.substring(0, 10)}`;
+
+      // Load existing state
+      prev.forEach(r => {
+        map.set(r.id, r);
+        signatureMap.set(getSignature(r), r.id);
+      });
+
+      incomingReviews.forEach(r => {
+        const sig = getSignature(r);
+        const existingIdBySig = signatureMap.get(sig);
+        const targetId = map.has(r.id) ? r.id : existingIdBySig;
+
+        if (targetId && map.has(targetId)) {
+          const existing = map.get(targetId)!;
+          map.set(targetId, {
+            ...r,
+            id: targetId,
+            aiReply: existing.aiReply || r.aiReply,
+            pushedReply: existing.pushedReply || r.pushedReply,
+            status: existing.pushedReply || existing.status === 'REPLIED' ? 'REPLIED' : r.status
+          });
+        } else {
+          map.set(r.id, r);
+          signatureMap.set(sig, r.id);
+        }
+      });
+
+      return Array.from(map.values());
+    });
+  };
 
   const updateAndSavePatchNotes = (newPatchNotes: ReleasePatchNote[]) => {
     setPatchNotes(newPatchNotes);
@@ -101,7 +195,7 @@ export default function Home() {
 
   // Update a review reply in local state
   const handleUpdateReply = (reviewId: string, replyText: string, status: Review['status'], modelName?: string) => {
-    setReviews(prev =>
+    updateAndSaveReviews(prev =>
       prev.map(r => {
         if (r.id === reviewId) {
           return {
@@ -134,7 +228,7 @@ export default function Home() {
           packageName: config.packageName,
           serviceAccountJson: config.serviceAccountJson,
           apiKey: config.geminiApiKey,
-          maxResults: 100
+          maxResults: 1000
         })
       });
 
@@ -152,8 +246,8 @@ export default function Home() {
       }
 
       if (data.reviews && data.reviews.length > 0) {
-        setReviews(data.reviews);
-        showToast(`Successfully fetched ${data.reviews.length} live reviews from Google Play Store!`);
+        mergeReviews(data.reviews);
+        showToast(`Successfully fetched & merged ${data.reviews.length} live reviews!`);
       } else {
         showToast('No new reviews returned for this package.');
       }
@@ -162,6 +256,131 @@ export default function Home() {
     } finally {
       setIsFetchingLive(false);
     }
+  };
+
+  // Handle Play Console CSV Import
+  const handleCsvFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const content = e.target?.result as string;
+      if (content) {
+        const importedReviews = await parsePlayConsoleCsv(content, config.packageName);
+        if (importedReviews.length > 0) {
+          mergeReviews(importedReviews);
+          showToast(`Successfully imported ${importedReviews.length} reviews from Play Console CSV!`);
+        } else {
+          showToast('Could not find valid reviews in uploaded CSV file.');
+        }
+      }
+    };
+    reader.readAsText(file);
+    // Reset file input value so re-uploading works
+    event.target.value = '';
+  };
+
+  // Fetch historical reviews directly from Google Cloud Storage bucket URI
+  const [isFetchingBucket, setIsFetchingBucket] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<string>('');
+
+  const handleFetchBucketReviews = async () => {
+    if (!config.storageBucketUri) {
+      showToast('Play Console Storage URI missing! Please configure it in Settings tab.');
+      setActiveTab('settings');
+      return;
+    }
+
+    setIsFetchingBucket(true);
+    setSyncStatus('Connecting to Google Cloud Storage bucket...');
+    showToast('Syncing all historical review CSVs from Google Cloud Storage...');
+
+    // Animated simulated progress messages while GCS downloads reports
+    const interval = setInterval(() => {
+      setSyncStatus(prev => {
+        if (prev.includes('Connecting')) return 'Scanning monthly review report files...';
+        if (prev.includes('Scanning')) return 'Downloading & parsing historical CSV reports...';
+        if (prev.includes('Downloading')) return 'Running auto-translation & deduplicating...';
+        return 'Finalizing historical review sync...';
+      });
+    }, 2200);
+
+    try {
+      const res = await fetch('/api/fetch-bucket-reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          storageBucketUri: config.storageBucketUri,
+          serviceAccountJson: config.serviceAccountJson,
+          packageName: config.packageName
+        })
+      });
+
+      clearInterval(interval);
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        if (data.isCredentialError || data.isBucketError) {
+          showToast(`Cloud Sync error: ${data.error}`);
+          setActiveTab('settings');
+        } else {
+          showToast(`Cloud Sync error: ${data.error || 'Failed to sync from bucket'}`);
+        }
+        return;
+      }
+
+      if (data.reviews && data.reviews.length > 0) {
+        updateAndSaveReviews(() => {
+          const map = new Map<string, Review>();
+          data.reviews.forEach((r: Review) => map.set(r.id, r));
+          return Array.from(map.values());
+        });
+        showToast(`Successfully synced ${data.reviews.length} historical reviews across all reports!`);
+      } else {
+        showToast('No review CSV reports found in Cloud Storage bucket.');
+      }
+    } catch (err: any) {
+      clearInterval(interval);
+      showToast('Error connecting to Cloud Storage API');
+    } finally {
+      setIsFetchingBucket(false);
+      setSyncStatus('');
+    }
+  };
+
+  // One-click cleaner for any existing duplicate reviews
+  const handleCleanDuplicates = () => {
+    updateAndSaveReviews(prev => {
+      const map = new Map<string, Review>();
+      const signatureMap = new Map<string, string>();
+      const getSignature = (r: Review) => `${r.authorName}_${r.reviewText.trim()}_${r.reviewDate.substring(0, 10)}`;
+
+      prev.forEach(r => {
+        const sig = getSignature(r);
+        const existingIdBySig = signatureMap.get(sig);
+        const targetId = map.has(r.id) ? r.id : existingIdBySig;
+
+        if (targetId && map.has(targetId)) {
+          const existing = map.get(targetId)!;
+          map.set(targetId, {
+            ...r,
+            id: targetId,
+            aiReply: existing.aiReply || r.aiReply,
+            pushedReply: existing.pushedReply || r.pushedReply,
+            status: existing.pushedReply || existing.status === 'REPLIED' ? 'REPLIED' : r.status
+          });
+        } else {
+          map.set(r.id, r);
+          signatureMap.set(sig, r.id);
+        }
+      });
+
+      const cleaned = Array.from(map.values());
+      const removedCount = prev.length - cleaned.length;
+      showToast(removedCount > 0 ? `Cleaned ${removedCount} duplicate reviews!` : 'No duplicates found!');
+      return cleaned;
+    });
   };
 
   // Fetch live release notes from Google Play Developer API
@@ -230,7 +449,7 @@ export default function Home() {
       });
       const data = await res.json();
       if (data.success) {
-        setReviews(prev =>
+        updateAndSaveReviews(prev =>
           prev.map(r => {
             if (r.id === reviewId) {
               return {
@@ -441,6 +660,64 @@ export default function Home() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <label className="cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".csv"
+                      className="hidden"
+                      onChange={handleCsvFileUpload}
+                    />
+                    <span className="inline-flex items-center justify-center rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3 gap-1.5">
+                      <Upload className="w-3.5 h-3.5" /> Import CSV
+                    </span>
+                  </label>
+                  <Dialog>
+                    <DialogTrigger render={
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" title="How to export CSV from Play Console">
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      </Button>
+                    } />
+                    <DialogContent className="max-w-md">
+                      <DialogHeader>
+                        <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-emerald-500" /> How to Import Older Play Console Reviews
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pt-1">
+                          Follow these steps to import older historical reviews into this app with official Review IDs:
+                        </DialogDescription>
+                      </DialogHeader>
+                      <ol className="list-decimal list-inside space-y-2 text-xs text-muted-foreground pt-2 leading-relaxed">
+                        <li>Open <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google Play Console</a> and select your app.</li>
+                        <li>In the left sidebar, navigate to <strong>Download reports &gt; Reviews</strong> (or <strong>Quality &gt; Reviews &gt; Export CSV</strong>).</li>
+                        <li>Download your monthly or annual review report CSV file.</li>
+                        <li>Click the <strong>Import CSV</strong> button and select the downloaded file.</li>
+                        <li>All historical reviews will be imported into your saved database with valid <code className="font-mono text-[11px] bg-muted px-1 rounded">Review ID</code>s, allowing you to generate AI replies and push them directly to Play Store!</li>
+                      </ol>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  disabled={isFetchingBucket}
+                  onClick={handleFetchBucketReviews} 
+                  className="gap-2 text-xs font-medium border-sky-500/30 text-sky-400 hover:bg-sky-500/10"
+                >
+                  {isFetchingBucket ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
+                      Syncing Storage...
+                    </>
+                  ) : (
+                    <>
+                      <CloudDownload className="w-3.5 h-3.5" /> 
+                      Sync Cloud Storage
+                    </>
+                  )}
+                </Button>
+
                 <Button 
                   size="sm" 
                   variant="default"
@@ -458,79 +735,101 @@ export default function Home() {
               </div>
             </div>
 
+            {/* Cloud Storage Progress Status Banner */}
+            {isFetchingBucket && (
+              <div className="bg-sky-500/10 border border-sky-500/30 p-4 rounded-xl space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-300">
+                <div className="flex items-center justify-between text-xs font-medium text-sky-400">
+                  <span className="flex items-center gap-2 font-mono">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {syncStatus || 'Syncing historical review reports from Google Cloud Storage...'}
+                  </span>
+                  <Badge variant="outline" className="text-[10px] border-sky-500/40 text-sky-400 animate-pulse">
+                    ALL HISTORICAL MONTHS
+                  </Badge>
+                </div>
+                <div className="w-full bg-sky-950/60 rounded-full h-2 overflow-hidden border border-sky-500/20">
+                  <div className="bg-gradient-to-r from-sky-500 via-blue-400 to-indigo-500 h-full rounded-full animate-pulse w-full transition-all duration-500" />
+                </div>
+              </div>
+            )}
+
             {/* Comprehensive Search & Filter Control Bar */}
-            <div className="bg-muted/30 border border-border/80 p-3.5 rounded-2xl space-y-3">
+            <div className="bg-card/70 backdrop-blur-md border border-border/80 p-4 rounded-2xl space-y-3.5 shadow-xs">
               {/* Search & Sort Row */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 {/* Search Bar */}
                 <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/70" />
                   <Input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search reviews by keyword, author, or device model..."
-                    className="pl-8 h-8 text-xs bg-background/60"
+                    placeholder="Search reviews by keyword, user name, device, or text..."
+                    className="pl-9 h-9 text-xs bg-background/80 border-border/70 focus-visible:ring-primary/30 rounded-xl"
                   />
                 </div>
 
                 {/* Sort dropdown */}
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-muted-foreground font-medium shrink-0 flex items-center gap-1">
-                    <SlidersHorizontal className="w-3 h-3" /> Sort:
+                  <span className="text-[11px] text-muted-foreground font-medium shrink-0 flex items-center gap-1.5 font-mono">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-primary/70" /> Sort By:
                   </span>
                   <Select value={sortBy} onValueChange={(val: any) => val && setSortBy(val)}>
-                    <SelectTrigger className="w-[140px] h-8 text-xs bg-background/60">
+                    <SelectTrigger className="w-[145px] h-9 text-xs bg-background/80 border-border/70 rounded-xl font-medium">
                       <SelectValue placeholder="Sort Order" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="NEWEST">Newest First</SelectItem>
-                      <SelectItem value="OLDEST">Oldest First</SelectItem>
-                      <SelectItem value="RATING_LOW">Lowest Rating</SelectItem>
-                      <SelectItem value="RATING_HIGH">Highest Rating</SelectItem>
+                      <SelectItem value="NEWEST">📅 Newest First</SelectItem>
+                      <SelectItem value="OLDEST">⏳ Oldest First</SelectItem>
+                      <SelectItem value="RATING_LOW">⚠️ Lowest Rating</SelectItem>
+                      <SelectItem value="RATING_HIGH">⭐ Highest Rating</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
               {/* Filter Badges & Selects Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border/50">
                 <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground font-mono mr-1">
+                    <Filter className="w-3.5 h-3.5 text-primary/70" /> Filters:
+                  </div>
+
                   {/* Rating Filter */}
                   <Select value={ratingFilter} onValueChange={(val) => val && setRatingFilter(val)}>
-                    <SelectTrigger className="w-[125px] h-7 text-xs bg-background/60">
+                    <SelectTrigger className="w-[130px] h-8 text-xs bg-background/80 border-border/70 rounded-xl">
                       <SelectValue placeholder="All Ratings" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">All Ratings</SelectItem>
-                      <SelectItem value="1">1 Star ⭐</SelectItem>
-                      <SelectItem value="2">2 Stars ⭐⭐</SelectItem>
-                      <SelectItem value="3">3 Stars ⭐⭐⭐</SelectItem>
-                      <SelectItem value="4">4 Stars ⭐⭐⭐⭐</SelectItem>
-                      <SelectItem value="5">5 Stars ⭐⭐⭐⭐⭐</SelectItem>
+                      <SelectItem value="ALL">⭐ All Ratings</SelectItem>
+                      <SelectItem value="1">⭐ 1 Star Only</SelectItem>
+                      <SelectItem value="2">⭐⭐ 2 Stars Only</SelectItem>
+                      <SelectItem value="3">⭐⭐⭐ 3 Stars Only</SelectItem>
+                      <SelectItem value="4">⭐⭐⭐⭐ 4 Stars Only</SelectItem>
+                      <SelectItem value="5">⭐⭐⭐⭐⭐ 5 Stars Only</SelectItem>
                     </SelectContent>
                   </Select>
 
                   {/* Status Filter */}
                   <Select value={statusFilter} onValueChange={(val) => val && setStatusFilter(val)}>
-                    <SelectTrigger className="w-[135px] h-7 text-xs bg-background/60">
+                    <SelectTrigger className="w-[140px] h-8 text-xs bg-background/80 border-border/70 rounded-xl">
                       <SelectValue placeholder="All Statuses" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">All Statuses</SelectItem>
-                      <SelectItem value="PENDING">Pending Reply</SelectItem>
-                      <SelectItem value="REPLIED">Pushed to Store</SelectItem>
+                      <SelectItem value="ALL">📋 All Statuses</SelectItem>
+                      <SelectItem value="PENDING">⏳ Pending Reply</SelectItem>
+                      <SelectItem value="REPLIED">✅ Pushed to Store</SelectItem>
                     </SelectContent>
                   </Select>
 
                   {/* App Version Filter */}
                   {availableVersions.length > 0 && (
                     <Select value={versionFilter} onValueChange={(val) => val && setVersionFilter(val)}>
-                      <SelectTrigger className="w-[130px] h-7 text-xs bg-background/60">
+                      <SelectTrigger className="w-[130px] h-8 text-xs bg-background/80 border-border/70 rounded-xl">
                         <SelectValue placeholder="All Versions" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ALL">All Versions</SelectItem>
+                        <SelectItem value="ALL">🚀 All Versions</SelectItem>
                         {availableVersions.map(ver => (
                           <SelectItem key={ver} value={ver}>v{ver}</SelectItem>
                         ))}
@@ -544,15 +843,30 @@ export default function Home() {
                       variant="ghost"
                       size="sm"
                       onClick={resetFilters}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground gap-1"
+                      className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-xl gap-1.5"
                     >
-                      <RotateCcw className="w-3 h-3" /> Reset Filters
+                      <RotateCcw className="w-3.5 h-3.5 text-amber-400" /> Reset Filters
+                    </Button>
+                  )}
+
+                  {/* Clean Duplicates button */}
+                  {reviews.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleCleanDuplicates}
+                      className="h-8 px-2.5 text-xs text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 rounded-xl gap-1.5 font-mono"
+                      title="Remove any existing duplicate reviews from local storage"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Deduplicate Storage
                     </Button>
                   )}
                 </div>
 
-                <div className="text-[11px] text-muted-foreground font-mono">
-                  Showing {filteredReviews.length} of {reviews.length} reviews
+                <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
+                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 text-[11px] px-2.5 py-0.5 rounded-full font-semibold">
+                    Showing {filteredReviews.length} of {reviews.length} reviews
+                  </Badge>
                 </div>
               </div>
             </div>
@@ -575,9 +889,9 @@ export default function Home() {
               ) : (
                 <div className="py-16 text-center text-muted-foreground text-xs bg-muted/20 border border-border/60 rounded-2xl flex flex-col items-center justify-center gap-2">
                   <MessageSquare className="w-8 h-8 text-muted-foreground/50" />
-                  <p className="font-semibold text-foreground text-sm">No Live Reviews Fetched</p>
+                  <p className="font-semibold text-foreground text-sm">No Reviews Loaded</p>
                   <p className="max-w-md text-xs text-muted-foreground">
-                    Configure your Service Account credentials in <span className="font-medium text-foreground underline cursor-pointer" onClick={() => setActiveTab('settings')}>Settings</span> and click <span className="font-medium text-foreground">Fetch Live Reviews</span> to load your app's real Play Store reviews.
+                    Click <span className="font-medium text-foreground">Fetch Live Reviews</span> to sync recent reviews, or use <span className="font-medium text-foreground">Import CSV</span> to load older historical review reports exported from Google Play Console.
                   </p>
                 </div>
               )}
