@@ -58,12 +58,22 @@ export default function Home() {
       if (savedReviews) {
         try {
           const rawList: Review[] = JSON.parse(savedReviews);
-          // Run deduplication pass on previously saved reviews
+          const cleanAuthorName = (name?: string): string => {
+            if (!name) return 'Google Play User';
+            const trimmed = name.trim();
+            if (!trimmed || trimmed.startsWith('com.') || /^[a-z]{2}(-[a-z0-9]{2,4})?$/i.test(trimmed)) {
+              return 'Google Play User';
+            }
+            return trimmed;
+          };
+
+          // Run deduplication pass & authorName cleanup on previously saved reviews
           const map = new Map<string, Review>();
           const signatureMap = new Map<string, string>();
           const getSignature = (r: Review) => `${r.authorName}_${r.reviewText.trim()}_${r.reviewDate.substring(0, 10)}`;
 
-          rawList.forEach(r => {
+          rawList.forEach(item => {
+            const r = { ...item, authorName: cleanAuthorName(item.authorName) };
             const sig = getSignature(r);
             const existingIdBySig = signatureMap.get(sig);
             const targetId = map.has(r.id) ? r.id : existingIdBySig;
@@ -104,6 +114,15 @@ export default function Home() {
   };
 
   const mergeReviews = (incomingReviews: Review[]) => {
+    const cleanAuthorName = (name?: string): string => {
+      if (!name) return 'Google Play User';
+      const trimmed = name.trim();
+      if (!trimmed || trimmed.startsWith('com.') || /^[a-z]{2}(-[a-z0-9]{2,4})?$/i.test(trimmed)) {
+        return 'Google Play User';
+      }
+      return trimmed;
+    };
+
     updateAndSaveReviews(prev => {
       const map = new Map<string, Review>();
       const signatureMap = new Map<string, string>(); // content signature -> review ID
@@ -111,12 +130,14 @@ export default function Home() {
       const getSignature = (r: Review) => `${r.authorName}_${r.reviewText.trim()}_${r.reviewDate.substring(0, 10)}`;
 
       // Load existing state
-      prev.forEach(r => {
+      prev.forEach(item => {
+        const r = { ...item, authorName: cleanAuthorName(item.authorName) };
         map.set(r.id, r);
         signatureMap.set(getSignature(r), r.id);
       });
 
-      incomingReviews.forEach(r => {
+      incomingReviews.forEach(item => {
+        const r = { ...item, authorName: cleanAuthorName(item.authorName) };
         const sig = getSignature(r);
         const existingIdBySig = signatureMap.get(sig);
         const targetId = map.has(r.id) ? r.id : existingIdBySig;
@@ -159,7 +180,7 @@ export default function Home() {
       }
     }
     return {
-      packageName: 'com.playstore.aireview.app',
+      packageName: process.env.NEXT_PUBLIC_DEFAULT_PACKAGE_NAME || '',
       appName: 'Play Store Review AI Assistant',
       geminiApiKey: '',
       autoGenerateOnFetch: true,
@@ -194,17 +215,18 @@ export default function Home() {
   };
 
   // Update a review reply in local state
-  const handleUpdateReply = (reviewId: string, replyText: string, status: Review['status'], modelName?: string) => {
+  const handleUpdateReply = (reviewId: string, replyText: string, status: Review['status'] = 'PENDING', modelName?: string, translatedReplyText?: string) => {
     updateAndSaveReviews(prev =>
       prev.map(r => {
         if (r.id === reviewId) {
           return {
             ...r,
-            status,
+            status: status || r.status || 'PENDING',
             aiReply: {
               text: replyText,
+              translatedText: translatedReplyText || r.aiReply?.translatedText,
               generatedAt: new Date().toISOString(),
-              model: modelName || config.geminiModel || (config.geminiApiKey ? 'gemini-2.0-flash' : 'smart-fallback-engine')
+              model: modelName || config.geminiModel || (config.geminiApiKey ? 'Gemini AI' : 'smart-fallback-engine')
             }
           };
         }
@@ -479,7 +501,10 @@ export default function Home() {
     }
   };
 
-  // Batch generate missing replies
+  const [isBatchGenerating, setIsBatchGenerating] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+
+  // Optimized Batch generate missing replies with controlled concurrency
   const handleBatchGenerate = async () => {
     const pendingReviews = reviews.filter(r => !r.aiReply && r.status !== 'REPLIED');
     if (pendingReviews.length === 0) {
@@ -487,34 +512,52 @@ export default function Home() {
       return;
     }
 
-    showToast(`Generating AI replies for ${pendingReviews.length} reviews...`);
+    setIsBatchGenerating(true);
+    const total = pendingReviews.length;
+    setBatchProgress({ current: 0, total });
+    showToast(`Starting concurrent batch generation for ${total} reviews...`);
 
-    for (const review of pendingReviews) {
-      try {
-        const res = await fetch('/api/generate-reply', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            reviewText: review.reviewText,
-            rating: review.rating,
-            authorName: review.authorName,
-            metadata: review.metadata,
-            patchNotes,
-            replyTone: config.replyTone,
-            apiKey: config.geminiApiKey
-          })
-        });
+    let completed = 0;
+    const CONCURRENCY = 4; // Process 4 AI requests in parallel for optimum speed & rate limit safety
 
-        const data = await res.json();
-        if (data.success && data.replyText) {
-          handleUpdateReply(review.id, data.replyText, 'PENDING');
-        }
-      } catch (err) {
-        console.error('Batch generation error:', err);
-      }
+    for (let i = 0; i < pendingReviews.length; i += CONCURRENCY) {
+      const chunk = pendingReviews.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        chunk.map(async (review) => {
+          try {
+            const res = await fetch('/api/generate-reply', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                reviewText: review.reviewText,
+                rating: review.rating,
+                authorName: review.authorName,
+                metadata: review.metadata,
+                patchNotes,
+                replyTone: config.replyTone,
+                customSystemPrompt: config.customSystemPrompt,
+                apiKey: config.geminiApiKey,
+                model: config.geminiModel
+              })
+            });
+
+            const data = await res.json();
+            if (data.success && data.replyText) {
+              handleUpdateReply(review.id, data.replyText, 'PENDING', data.model, data.translatedReplyText);
+            }
+          } catch (err) {
+            console.error(`Batch generation error for review ${review.id}:`, err);
+          } finally {
+            completed++;
+            setBatchProgress({ current: completed, total });
+          }
+        })
+      );
     }
 
-    showToast('Batch AI responses generated!');
+    setIsBatchGenerating(false);
+    setBatchProgress(null);
+    showToast(`Batch AI responses complete! Generated ${completed} of ${total} draft replies.`);
   };
 
   // Dynamic app version list extracted from live reviews
@@ -729,8 +772,24 @@ export default function Home() {
                   {isFetchingLive ? 'Fetching Live...' : 'Fetch Live Reviews'}
                 </Button>
 
-                <Button size="sm" variant="secondary" onClick={handleBatchGenerate} className="gap-2 text-xs font-medium">
-                  <Sparkles className="w-3.5 h-3.5" /> Batch Reply
+                <Button 
+                  size="sm" 
+                  variant="secondary" 
+                  onClick={handleBatchGenerate} 
+                  disabled={isBatchGenerating}
+                  className="gap-2 text-xs font-medium"
+                >
+                  {isBatchGenerating ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                      <span>Batching ({batchProgress?.current || 0}/{batchProgress?.total || 0})...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Batch Reply</span>
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
@@ -882,6 +941,7 @@ export default function Home() {
                     apiKey={config.geminiApiKey}
                     model={config.geminiModel}
                     replyTone={config.replyTone}
+                    customSystemPrompt={config.customSystemPrompt}
                     onUpdateReply={handleUpdateReply}
                     onPushReply={handlePushReply}
                   />

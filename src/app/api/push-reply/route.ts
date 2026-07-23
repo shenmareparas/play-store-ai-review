@@ -20,6 +20,28 @@ export async function POST(req: Request) {
       );
     }
 
+    if (replyText.length > 350) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: `Push failed: Reply is ${replyText.length} characters long, which exceeds Google Play's 350-character limit. Please shorten your reply.`,
+          isTooLongError: true
+        },
+        { status: 400 }
+      );
+    }
+
+    if (reviewId.startsWith('rev-')) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Cannot push via API: Review ID "${reviewId}" is a fallback local ID generated from a CSV report that lacks an official Play Console API Review ID. Google Play API requires official Review IDs (e.g. "gp:AOqp..."). Use "Fetch Live Reviews" to pull live reviews with API IDs.`,
+          isSyntheticIdError: true
+        },
+        { status: 400 }
+      );
+    }
+
     if (!packageName) {
       return NextResponse.json(
         { success: false, error: 'Package Name (App ID) is required' },

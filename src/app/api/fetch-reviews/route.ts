@@ -96,7 +96,8 @@ export async function POST(req: Request) {
           : 'Android 16 (SDK 36)';
 
         const isAlreadyReplied = !!developerCommentObj || !!developerCommentText;
-        const authorName = item.authorName || (userComment as any)?.authorName || 'Google Play User';
+        const rawAuthor = item.authorName || (userComment as any)?.authorName || '';
+        const authorName = (rawAuthor && !/^[a-z]{2}(-[a-z0-9]{2,4})?$/i.test(rawAuthor.trim()) && !rawAuthor.startsWith('com.')) ? rawAuthor.trim() : 'Google Play User';
         const reviewerLanguage = userComment?.reviewerLanguage || 'English';
 
         // Extract Google Play Console's official free auto-translation fields

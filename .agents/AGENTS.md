@@ -10,7 +10,7 @@ Use this file as the source of truth for coding conventions and product constrai
 - **React**: 19.x.
 - **Google Play Developer API**: `googleapis` → `androidpublisher` v3 for live reviews, track release notes, app discovery, and `reviews.reply` pushes.
 - **Historical reviews**: `@google-cloud/storage` (`/api/fetch-bucket-reviews`) + client/server CSV parsing (`src/lib/csvParser.ts`).
-- **AI**: `@google/genai` with dynamic model discovery via `/api/list-models`. Default model id: `gemini-2.0-flash`. Smart rule-based fallback when no key / Gemini fails.
+- **AI**: `@google/genai` with dynamic model discovery via `/api/list-models` and live `ai.models.list()` fallback resolution. Smart rule-based fallback when no key / Gemini fails.
 - **UI**: shadcn/ui (`base-nova` style) on `@base-ui/react` primitives — `Card`, `Badge`, `Button`, `Dialog`, `Select`, `Textarea`, `Input`, `DropdownMenu`.
 - **Styling**: Tailwind CSS v4; design tokens in `src/app/globals.css`.
 - **Typography**: `next/font/google` — Inter, Plus Jakarta Sans, JetBrains Mono.
@@ -26,7 +26,7 @@ Use this file as the source of truth for coding conventions and product constrai
 2. **Credentials & package name**
    - Routes needing Play access: `fetch-reviews`, `fetch-patchnotes`, `list-apps`, `push-reply`, `fetch-bucket-reviews`.
    - Accept service account JSON from request body **or** `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
-   - Package name required for review fetch / push / patch notes.
+   - Single package name env variable: `NEXT_PUBLIC_DEFAULT_PACKAGE_NAME`.
    - Optional storage URI: UI config or `GOOGLE_PLAY_STORAGE_URI`.
    - Gemini: UI key or `GEMINI_API_KEY`.
 
@@ -35,9 +35,10 @@ Use this file as the source of truth for coding conventions and product constrai
    - **CSV upload** (`parsePlayConsoleCsv` on client): merge + dedupe; filter by `config.packageName` when possible.
    - **GCS sync** (`/api/fetch-bucket-reviews`): download all matching CSVs; **replaces** the full local review list (by id map). Filter files/rows by package name when present.
 
-4. **Dual-key deduplication**
+4. **Dual-key deduplication & author name sanitization**
    - Always merge by **Review ID** and **content signature**  
      `authorName_reviewText.trim()_reviewDate.substring(0, 10)`.
+   - Sanitize author names via `isValidAuthorName()` in `csvParser.ts` — filter 2-5 letter language codes (`en`, `es`, `fr`, `hi`, `de`, `pt-BR`) and fallback to `'Google Play User'`.
    - Preserve existing `aiReply` / `pushedReply` when merging.
    - Auto-dedupe on mount from `localStorage`; expose **Deduplicate Storage** in the filter bar.
 
@@ -46,42 +47,57 @@ Use this file as the source of truth for coding conventions and product constrai
    - Else free Translate `client=gtx` for non-English language codes or non-ASCII review text.
    - Display language names via `getReadableLanguageName` in `languageUtils.ts` — do not invent a paid translation path.
 
-6. **AI reply guardrails** (`generate-reply`)
-   - Prompt context: author, rating, review text, device metadata, all patch notes, `replyTone`.
-   - Explicit instruction: **do not** put device names, OS versions, app version numbers, or build numbers in the generated reply body.
-   - Keep replies short (Play Store–friendly paragraphs, no markdown headers/bullets).
-   - Return actual model id used; UI shows that badge on the card.
-   - Fallback engine must still return `success: true` with a usable `replyText`.
+6. **AI reply guardrails & System Prompt customization** (`generate-reply`)
+   - Configurable AI System Prompt via Settings UI or `GEMINI_SYSTEM_PROMPT` in `.env.local`.
+   - Supports 12 dynamic variables: `{{authorName}}`, `{{rating}}`, `{{reviewText}}`, `{{replyTone}}`, `{{deviceName}}`, `{{deviceLanguage}}`, `{{appVersionName}}`, `{{appVersionCode}}`, `{{latestAppVersionName}}`, `{{latestAppVersionCode}}`, `{{androidVersion}}`, `{{activePatchNotesText}}`.
+   - Interactive Click-to-Insert Placeholders in Settings tab inserts variables at cursor position.
+   - Omit specific device models, OS versions, or build numbers in the generated reply body text.
+   - **Outdated App Version Bug/Lag Auto-Update Logic**: If a reviewer reports bugs/lags/performance issues on an outdated app version, explicitly instruct them to update their app on Google Play.
 
-7. **Push to Play**
-   - Only via `/api/push-reply` → `androidpublisher.reviews.reply`.
-   - Requires real Play **Review ID**; never claim success without API success.
-   - On success, set `status: 'REPLIED'` and populate `pushedReply`.
+7. **Targeted Per-Review Custom Instructions ("Instruct AI")**
+   - Expandable **Instruct AI** panel on `ReviewCard.tsx` allows custom developer directions per review (e.g., "Ask for crash log via email", "Offer promo code").
+   - Includes 4 one-click quick preset chips.
+   - Forwarded as `additionalInstructions` to `/api/generate-reply`.
 
-8. **Patch notes**
-   - Live fetch from production/beta/alpha/internal tracks + optional review-derived historical stubs.
-   - Persist with reviews/config in `localStorage`.
-   - AI generation must receive the current `patchNotes` array.
+8. **Google Play 350-Character Response Limit Guardrails**
+   - Strict length prompt instruction ($< 320$ chars).
+   - Server-side auto-trimming under 340 chars before returning generated reply.
+   - `/api/push-reply` validates reply text length $\le 350$ chars before calling Google Play API.
+   - Live character counter pill (`X / 350 characters`) in `ReviewCard.tsx` with red warning pill and disabled push button if $> 350$ chars.
 
-9. **localStorage keys** (keep stable)
-   - `playstore_ai_config`
-   - `playstore_ai_reviews`
-   - `playstore_ai_patchnotes`
+9. **Dynamic Gemini Model Discovery & Resolution**
+   - Dynamic model discovery via `/api/list-models` (`ai.models.list()`).
+   - Priority order: request body (`config.geminiModel`) $\rightarrow$ `process.env.GEMINI_MODEL` $\rightarrow$ live API model discovery $\rightarrow$ fallback. No hardcoded model strings.
 
-10. **UI / framework conventions**
+10. **Push to Play**
+    - Only via `/api/push-reply` → `androidpublisher.reviews.reply`.
+    - Requires real Play **Review ID**; never claim success without API success.
+    - On success, set `status: 'REPLIED'` and populate `pushedReply`.
+
+11. **Patch notes**
+    - Live fetch from production/beta/alpha/internal tracks + optional review-derived historical stubs.
+    - Persist with reviews/config in `localStorage`.
+    - AI generation must receive the current `patchNotes` array.
+
+12. **localStorage keys** (keep stable)
+    - `playstore_ai_config`
+    - `playstore_ai_reviews`
+    - `playstore_ai_patchnotes`
+
+13. **UI / framework conventions**
     - Date formatting: always pass an explicit locale (e.g. `'en-US'`) to avoid SSR/client hydration mismatches.
     - Base UI triggers: use `render={<Component />}` (not `asChild`) on `DialogTrigger`, `SelectTrigger`, `DropdownMenuTrigger`, etc.
     - Keep `suppressHydrationWarning` on `<html>` and `<body>` in `layout.tsx`.
     - Filter bar glass style: `bg-card/70 backdrop-blur-md`; show “Showing X of Y reviews”.
     - In `ReviewCard`, **live developer reply** block sits **above** the AI generator.
 
-11. **Filters & batch actions**
+14. **Filters & batch actions**
     - Search: author, review text, device name.
     - Sort: `NEWEST` | `OLDEST` | `RATING_LOW` | `RATING_HIGH`.
     - Filters: rating, status (`PENDING` / `REPLIED`), dynamic app version list.
     - Batch Reply: generate for reviews with no `aiReply` and status ≠ `REPLIED`.
 
-12. **Types** (`src/types/playstore.ts`)
+15. **Types** (`src/types/playstore.ts`)
     - Prefer extending existing `Review`, `DeviceMetadata`, `ReleasePatchNote`, `PlayStoreConfig` rather than inventing parallel shapes.
     - Review status: `'PENDING' | 'APPROVED' | 'REPLIED' | 'DISMISSED'`.
     - `replyTone`: `'Professional' | 'Empathetic & Friendly' | 'Concise & Direct' | 'Technical Support'`.
@@ -92,11 +108,11 @@ Use this file as the source of truth for coding conventions and product constrai
 | Area | Primary files |
 |------|----------------|
 | Dashboard state / filters / merge | `src/app/page.tsx` |
-| Review UI + generate/push UX | `src/components/ReviewCard.tsx` |
-| Settings / models / apps | `src/components/SettingsTab.tsx` |
+| Review UI + generate/push/instruct UX | `src/components/ReviewCard.tsx` |
+| Settings / system prompt / models / apps | `src/components/SettingsTab.tsx` |
 | Patch notes UI | `src/components/PatchNotesManager.tsx` |
 | Metadata chips | `src/components/MetadataCard.tsx` |
-| CSV parsing | `src/lib/csvParser.ts` |
+| CSV parsing & author sanitization | `src/lib/csvParser.ts` |
 | Language labels | `src/lib/languageUtils.ts` |
 | Shared types | `src/types/playstore.ts` |
 | API surface | `src/app/api/*/route.ts` |

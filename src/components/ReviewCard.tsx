@@ -11,7 +11,8 @@ import {
   MessageSquare, 
   Languages,
   Clock,
-  UserCheck
+  UserCheck,
+  Wand2
 } from 'lucide-react';
 import { Review, ReleasePatchNote } from '@/types/playstore';
 import { MetadataCard } from './MetadataCard';
@@ -20,6 +21,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 
 interface ReviewCardProps {
   review: Review;
@@ -27,7 +29,8 @@ interface ReviewCardProps {
   apiKey?: string;
   model?: string;
   replyTone?: string;
-  onUpdateReply: (reviewId: string, replyText: string, status: Review['status'], modelName?: string) => void;
+  customSystemPrompt?: string;
+  onUpdateReply: (reviewId: string, replyText: string, status?: Review['status'], modelUsed?: string, translatedText?: string) => void;
   onPushReply: (reviewId: string, replyText: string) => Promise<void>;
 }
 
@@ -35,18 +38,23 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   review,
   patchNotes,
   apiKey,
-  model = 'gemini-2.0-flash',
+  model,
   replyTone = 'Empathetic & Friendly',
+  customSystemPrompt,
   onUpdateReply,
   onPushReply
 }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftReply, setDraftReply] = useState(review.aiReply?.text || review.pushedReply?.text || '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPushing, setIsPushing] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [draftReply, setDraftReply] = useState(review.aiReply?.text || '');
+  const [customInstruction, setCustomInstruction] = useState('');
+  const [showInstructionInput, setShowInstructionInput] = useState(false);
 
-  const generateAIReply = async () => {
+  const generateAIReply = async (overrideInstruction?: string) => {
     setIsGenerating(true);
+    const instructionToUse = overrideInstruction !== undefined ? overrideInstruction : customInstruction;
+
     try {
       const res = await fetch('/api/generate-reply', {
         method: 'POST',
@@ -58,6 +66,8 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           metadata: review.metadata,
           patchNotes,
           replyTone,
+          customSystemPrompt,
+          additionalInstructions: instructionToUse,
           apiKey,
           model
         })
@@ -66,8 +76,9 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
       const data = await res.json();
       if (data.success && data.replyText) {
         setDraftReply(data.replyText);
-        onUpdateReply(review.id, data.replyText, 'PENDING', data.model || model);
+        onUpdateReply(review.id, data.replyText, 'PENDING', data.model || model, data.translatedReplyText);
         setIsEditing(false);
+        setShowInstructionInput(false);
       }
     } catch (err) {
       console.error('Failed to generate reply:', err);
@@ -235,7 +246,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={generateAIReply}
+              onClick={() => generateAIReply()}
               disabled={isGenerating}
               className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1.5"
             >
@@ -253,35 +264,137 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           ) : draftReply || isEditing ? (
             <div className="flex flex-col gap-3">
               {isEditing ? (
-                <Textarea
-                  value={draftReply}
-                  onChange={(e) => setDraftReply(e.target.value)}
-                  rows={3}
-                  className="text-sm font-normal bg-background"
-                />
+                <div className="space-y-1">
+                  <Textarea
+                    value={draftReply}
+                    onChange={(e) => setDraftReply(e.target.value)}
+                    rows={3}
+                    className="text-sm font-normal bg-background"
+                  />
+                  <div className="flex items-center justify-between text-[11px] px-1">
+                    <span className={draftReply.length > 350 ? "text-red-400 font-medium" : "text-muted-foreground font-mono"}>
+                      {draftReply.length} / 350 characters
+                    </span>
+                    {draftReply.length > 350 && (
+                      <span className="text-red-400 font-medium font-mono">⚠️ Exceeds Play Store limit</span>
+                    )}
+                  </div>
+                </div>
               ) : (
-                <p className="text-sm text-foreground leading-relaxed bg-background/80 border border-border/60 p-3.5 rounded-xl font-normal shadow-xs">
-                  {draftReply}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-sm text-foreground leading-relaxed bg-background/80 border border-border/60 p-3.5 rounded-xl font-normal shadow-xs">
+                    {draftReply}
+                  </p>
+                  <div className="flex items-center justify-end px-1">
+                    <span className={`text-[10px] font-mono ${draftReply.length > 350 ? 'text-red-400 font-bold' : 'text-muted-foreground'}`}>
+                      {draftReply.length} / 350 chars
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {review.aiReply?.translatedText && (
+                <div className="bg-sky-500/10 border border-sky-500/20 rounded-xl p-3 text-xs flex flex-col gap-1 shadow-xs">
+                  <div className="flex items-center gap-1.5 font-semibold text-sky-400">
+                    <Languages className="w-3.5 h-3.5" />
+                    <span>English Translation of Reply (Google Translate):</span>
+                  </div>
+                  <p className="text-foreground/90 leading-relaxed font-normal italic">
+                    "{review.aiReply.translatedText}"
+                  </p>
+                </div>
+              )}
+
+              {/* Expandable Custom AI Instruction Panel */}
+              {showInstructionInput && (
+                <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/25 space-y-2.5 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-purple-400 flex items-center gap-1.5">
+                      <Wand2 className="w-3.5 h-3.5" /> Additional Custom AI Instruction:
+                    </span>
+                    <span className="text-[10px] text-muted-foreground font-mono">Specify custom reply directions</span>
+                  </div>
+
+                  <Input
+                    type="text"
+                    value={customInstruction}
+                    onChange={(e) => setCustomInstruction(e.target.value)}
+                    placeholder='e.g. "Tell user we fixed this in v1.3", "Ask for crash log via support email", "Apologize & offer promo code"'
+                    className="h-8 text-xs font-normal bg-background/90 border-purple-500/30"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && customInstruction.trim()) {
+                        e.preventDefault();
+                        generateAIReply();
+                      }
+                    }}
+                  />
+
+                  {/* Quick Preset Instruction Chips */}
+                  <div className="flex items-center flex-wrap gap-1.5 pt-0.5">
+                    <span className="text-[10px] text-muted-foreground font-medium">Quick Presets:</span>
+                    {[
+                      "Ask for crash log & email support",
+                      "Mention fix coming in next build",
+                      "Apologize & offer promo code",
+                      "Ask user to re-rate if issue resolved"
+                    ].map((preset) => (
+                      <button
+                        type="button"
+                        key={preset}
+                        onClick={() => {
+                          setCustomInstruction(preset);
+                          generateAIReply(preset);
+                        }}
+                        className="px-2 py-0.5 text-[10px] rounded-md bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 transition-all cursor-pointer font-sans"
+                      >
+                        + {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <Button
+                      size="sm"
+                      onClick={() => generateAIReply()}
+                      disabled={isGenerating || !customInstruction.trim()}
+                      className="h-7 px-3 text-xs gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-medium shadow-xs"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {isGenerating ? 'Regenerating...' : 'Regenerate with Instruction'}
+                    </Button>
+                  </div>
+                </div>
               )}
 
               <div className="flex items-center justify-between gap-2 pt-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsEditing(!isEditing)}
-                  className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  {isEditing ? 'Save Edit' : 'Edit Response'}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsEditing(!isEditing)}
+                    className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    {isEditing ? 'Save Edit' : 'Edit Response'}
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowInstructionInput(!showInstructionInput)}
+                    className={`h-7 text-xs gap-1.5 font-medium ${showInstructionInput ? 'text-purple-400 bg-purple-500/10 border border-purple-500/20' : 'text-muted-foreground hover:text-purple-400'}`}
+                  >
+                    <Wand2 className="w-3.5 h-3.5 text-purple-400" />
+                    <span>{showInstructionInput ? 'Close Instructions' : 'Instruct AI'}</span>
+                  </Button>
+                </div>
 
                 {review.status !== 'REPLIED' && (
                   <Button
                     size="sm"
                     onClick={handlePush}
-                    disabled={isPushing || !draftReply.trim()}
-                    className="h-8 gap-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                    disabled={isPushing || !draftReply.trim() || draftReply.length > 350}
+                    className="h-8 gap-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs disabled:opacity-50"
                   >
                     {isPushing ? (
                       <>

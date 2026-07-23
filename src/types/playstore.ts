@@ -22,6 +22,7 @@ export interface Review {
   status: 'PENDING' | 'APPROVED' | 'REPLIED' | 'DISMISSED';
   aiReply?: {
     text: string;
+    translatedText?: string;
     generatedAt: string;
     model: string;
     confidenceScore?: number;
@@ -51,6 +52,7 @@ export interface PlayStoreConfig {
   appName: string;
   geminiApiKey: string;
   geminiModel?: string;
+  customSystemPrompt?: string;
   autoGenerateOnFetch: boolean;
   replyTone: 'Professional' | 'Empathetic & Friendly' | 'Concise & Direct' | 'Technical Support';
   serviceAccountJson?: string;

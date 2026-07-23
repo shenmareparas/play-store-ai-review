@@ -15,7 +15,8 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
   const headers = parseCsvLine(lines[0]).map(h => h.trim().toLowerCase());
 
   const pkgIdx = headers.findIndex(h => h.includes('package name') || h.includes('package_name') || h.includes('app id') || h.includes('appid'));
-  const reviewIdIdx = headers.findIndex(h => h.includes('review id') || h.includes('reviewid'));
+  const reviewIdIdx = headers.findIndex(h => h.includes('review id') || h.includes('review_id') || h.includes('reviewid') || h === 'id');
+  const reviewLinkIdx = headers.findIndex(h => h.includes('review link') || h.includes('review_link') || h.includes('reviewlink') || h.includes('review url') || h.includes('review_url') || h.includes('link') || h.includes('url'));
   const textIdx = headers.findIndex(h => h.includes('review text') || h.includes('text') || h.includes('comment'));
   const ratingIdx = headers.findIndex(h => h.includes('star rating') || h.includes('rating'));
   const dateIdx = headers.findIndex(h => h.includes('review submit date') || h.includes('date') || h.includes('time'));
@@ -32,16 +33,18 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
   );
   const devReplyDateIdx = headers.findIndex(h => h.includes('developer reply date') || h.includes('reply date') || h.includes('reply_date') || h.includes('developer reply time') || h.includes('reply submit date'));
 
-  // Match reviewer name / author specifically while avoiding package name, app version, or device model
+  // Match reviewer name / author specifically while avoiding package name, app version, device model, or language
   const authorIdx = headers.findIndex((h, idx) => 
     idx !== pkgIdx && 
     idx !== versionIdx && 
     idx !== deviceIdx && 
+    idx !== langIdx &&
     !h.includes('package') && 
     !h.includes('version') && 
     !h.includes('device') && 
+    !h.includes('language') &&
     !h.includes('date') &&
-    (h.includes('reviewer name') || h.includes('author name') || h.includes('user name') || h.includes('reviewer') || h.includes('author') || h.includes('user') || h === 'name')
+    (h.includes('reviewer name') || h.includes('author name') || h.includes('user name') || h === 'author' || h === 'reviewer' || h === 'user' || h === 'name')
   );
 
   const rawParsedItems: any[] = [];
@@ -70,17 +73,21 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
     }
 
     const rawReviewId = (reviewIdIdx !== -1 && columns[reviewIdIdx]) ? columns[reviewIdIdx].trim() : '';
+    const rawReviewLink = (reviewLinkIdx !== -1 && columns[reviewLinkIdx]) ? columns[reviewLinkIdx].trim() : '';
+    const extractedId = extractReviewIdFromVal(rawReviewId) || extractReviewIdFromVal(rawReviewLink);
+
     const reviewText = (textIdx !== -1 && columns[textIdx]) ? columns[textIdx].trim() : '';
     if (!reviewText) continue; // Skip empty review rows
 
     const rating = (ratingIdx !== -1 && columns[ratingIdx]) ? parseInt(columns[ratingIdx], 10) || 5 : 5;
     const rawAuthor = (authorIdx !== -1 && columns[authorIdx]) ? columns[authorIdx].trim() : '';
-    const authorName = (rawAuthor && !rawAuthor.toLowerCase().startsWith('com.')) ? rawAuthor : 'Google Play User';
+    const authorName = (rawAuthor && isValidAuthorName(rawAuthor)) ? rawAuthor : 'Google Play User';
     const rawDate = (dateIdx !== -1 && columns[dateIdx]) ? columns[dateIdx].trim() : '';
     const reviewDate = rawDate ? parseFlexibleDate(rawDate) : new Date().toISOString();
 
+    const validRawId = (rawReviewId && !rawReviewId.toLowerCase().startsWith('http') && !rawReviewId.includes('/')) ? rawReviewId : '';
     const fallbackId = `rev-${simpleHash(`${authorName}_${reviewDate}_${reviewText.substring(0, 30)}`)}`;
-    const reviewId = rawReviewId || fallbackId;
+    const reviewId = extractedId || validRawId || fallbackId;
 
     const appVersionName = (versionIdx !== -1 && columns[versionIdx]) ? columns[versionIdx].trim() : '1.0.0';
     const deviceName = (deviceIdx !== -1 && columns[deviceIdx]) ? columns[deviceIdx].trim() : 'Android Device';
@@ -219,4 +226,48 @@ function simpleHash(str: string): string {
     hash |= 0;
   }
   return Math.abs(hash).toString(36);
+}
+
+export function extractReviewIdFromVal(val: string): string {
+  if (!val) return '';
+  const trimmed = val.trim();
+  if (!trimmed) return '';
+
+  // 1. Check for reviewId= parameter in query string/URL
+  const queryMatch = trimmed.match(/reviewId=([^&"\s]+)/i);
+  if (queryMatch && queryMatch[1]) {
+    return decodeURIComponent(queryMatch[1]);
+  }
+
+  // 2. Check for standard Google Play review ID format (gp:...)
+  const gpMatch = trimmed.match(/(gp:[A-Za-z0-9_-]+)/i);
+  if (gpMatch && gpMatch[1]) {
+    return gpMatch[1];
+  }
+
+  // 3. Check for path format (/comments/ID or /reviews/ID)
+  const pathMatch = trimmed.match(/\/(?:comments|reviews)\/([A-Za-z0-9_-]+)/i);
+  if (pathMatch && pathMatch[1] && pathMatch[1].toLowerCase() !== 'reply') {
+    return pathMatch[1];
+  }
+
+  // 4. If string is a plain ID token (no URL protocol or slash)
+  if (!trimmed.toLowerCase().startsWith('http') && !trimmed.includes('/')) {
+    return trimmed;
+  }
+
+  return '';
+}
+
+export function isValidAuthorName(name: string): boolean {
+  if (!name) return false;
+  const clean = name.trim().toLowerCase();
+  if (!clean || clean.startsWith('com.') || clean.startsWith('http') || clean.startsWith('gs://')) return false;
+
+  // Language code patterns: "en", "es", "hi", "fr", "de", "pt-br", "en-us", "zh-cn", etc.
+  if (/^[a-z]{2}(-[a-z0-9]{2,4})?$/i.test(clean)) {
+    return false;
+  }
+
+  return true;
 }
