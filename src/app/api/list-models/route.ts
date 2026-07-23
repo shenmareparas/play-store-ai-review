@@ -48,21 +48,24 @@ export async function POST(req: Request) {
 
       // Fallback via direct REST call if SDK iterator has issues
       const restRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${effectiveApiKey}`);
-      const restData = await restRes.json();
-      
-      if (restData && restData.models) {
-        restData.models.forEach((m: any) => {
-          const rawName = m.name || '';
-          const cleanName = rawName.startsWith('models/') ? rawName.replace('models/', '') : rawName;
-          
-          if (cleanName.includes('gemini') && (m.supportedGenerationMethods || []).includes('generateContent')) {
-            modelsList.push({
-              name: cleanName,
-              displayName: m.displayName || cleanName,
-              description: m.description || undefined
-            });
-          }
-        });
+      if (restRes.ok) {
+        const restData = await restRes.json();
+        
+        if (restData && restData.models) {
+          restData.models.forEach((m: any) => {
+            const rawName = m.name || '';
+            const cleanName = rawName.startsWith('models/') ? rawName.replace('models/', '') : rawName;
+            const supportedMethods = new Set(m.supportedGenerationMethods || []);
+            
+            if (cleanName.includes('gemini') && supportedMethods.has('generateContent')) {
+              modelsList.push({
+                name: cleanName,
+                displayName: m.displayName || cleanName,
+                description: m.description || undefined
+              });
+            }
+          });
+        }
       }
     }
 

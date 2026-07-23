@@ -9,11 +9,10 @@ interface FetchReviewsRequest {
 
 export async function POST(req: Request) {
   try {
-    const body: FetchReviewsRequest & { apiKey?: string } = await req.json();
-    const { packageName, serviceAccountJson, apiKey, maxResults = 100 } = body;
+    const body: FetchReviewsRequest = await req.json();
+    const { packageName, serviceAccountJson, maxResults = 100 } = body;
 
     const credsJson = serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
-    const effectiveApiKey = apiKey || process.env.GEMINI_API_KEY;
 
     if (!packageName) {
       return NextResponse.json(
@@ -36,7 +35,7 @@ export async function POST(req: Request) {
     let credentials;
     try {
       credentials = typeof credsJson === 'string' ? JSON.parse(credsJson) : credsJson;
-    } catch (e) {
+    } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid Service Account JSON format. Please paste a valid service_account.json string.' },
         { status: 400 }
@@ -125,9 +124,11 @@ export async function POST(req: Request) {
               const freeTransRes = await fetch(
                 `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(reviewText)}`
               );
-              const freeData = await freeTransRes.json();
-              if (freeData && freeData[0] && Array.isArray(freeData[0])) {
-                translatedText = freeData[0].map((part: any) => part[0]).join('').trim();
+              if (freeTransRes.ok) {
+                const freeData = await freeTransRes.json();
+                if (freeData && freeData[0] && Array.isArray(freeData[0])) {
+                  translatedText = freeData[0].map((part: any) => part[0]).join('').trim();
+                }
               }
             } catch (freeErr) {
               console.warn('Free Google Translate endpoint error:', freeErr);

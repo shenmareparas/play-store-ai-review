@@ -141,11 +141,13 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
           const freeTransRes = await fetch(
             `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(item.reviewText)}`
           );
-          const freeData = await freeTransRes.json();
-          if (freeData && freeData[0] && Array.isArray(freeData[0])) {
-            const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
-            if (transResult && transResult.toLowerCase() !== item.reviewText.toLowerCase()) {
-              translatedText = transResult;
+          if (freeTransRes.ok) {
+            const freeData = await freeTransRes.json();
+            if (freeData && freeData[0] && Array.isArray(freeData[0])) {
+              const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
+              if (transResult && transResult.toLowerCase() !== item.reviewText.toLowerCase()) {
+                translatedText = transResult;
+              }
             }
           }
         } catch (err) {
@@ -212,7 +214,7 @@ function parseFlexibleDate(dateStr: string): string {
   try {
     const d = new Date(dateStr);
     if (!isNaN(d.getTime())) return d.toISOString();
-  } catch (e) {
+  } catch {
     // ignore
   }
   return new Date().toISOString();

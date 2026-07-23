@@ -59,3 +59,13 @@ export interface PlayStoreConfig {
   storageBucketUri?: string;
   isMockMode: boolean;
 }
+
+export const PLAYSTORE_STORAGE_KEYS = {
+  CONFIG: 'playstore_ai_config:v1',
+  REVIEWS: 'playstore_ai_reviews:v1',
+  PATCHNOTES: 'playstore_ai_patchnotes:v1',
+
+  LEGACY_CONFIG: 'playstore_ai_config',
+  LEGACY_REVIEWS: 'playstore_ai_reviews',
+  LEGACY_PATCHNOTES: 'playstore_ai_patchnotes',
+} as const;

@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { InstructAiPanel } from './InstructAiPanel';
+import { PushedReplyBox } from './PushedReplyBox';
 
 interface ReviewCardProps {
   review: Review;
@@ -73,6 +75,12 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
         })
       });
 
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({ error: 'Failed to generate reply.' }));
+        console.error('Failed to generate reply:', errData.error);
+        return;
+      }
+
       const data = await res.json();
       if (data.success && data.replyText) {
         setDraftReply(data.replyText);
@@ -100,11 +108,12 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   const formattedDate = new Date(review.reviewDate).toLocaleDateString('en-US', { 
     month: 'short', 
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
+    timeZone: 'UTC'
   });
 
   return (
-    <Card className="overflow-hidden border border-border/70 bg-card hover:border-border hover:shadow-lg transition-all duration-300 rounded-2xl">
+    <Card className="overflow-hidden border border-border/70 bg-card hover:border-border hover:shadow-lg transition-colors duration-300 rounded-2xl">
       {/* Accent Header Bar for Star Rating */}
       <div className="p-5 pb-4 space-y-4">
         {/* Author Header & Status */}
@@ -117,7 +126,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                 className="w-10 h-10 rounded-full border-2 border-primary/20 object-cover shadow-sm" 
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center font-semibold text-sm text-primary shadow-xs">
+              <div className="w-10 h-10 rounded-full bg-linear-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center font-semibold text-sm text-primary shadow-xs">
                 {review.authorName.charAt(0).toUpperCase()}
               </div>
             )}
@@ -182,7 +191,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 
           {/* Auto-Translated Review Banner */}
           {review.translatedText && (
-            <div className="bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-transparent border border-sky-500/20 rounded-xl p-3 text-xs flex flex-col gap-1.5 shadow-xs">
+            <div className="bg-linear-to-br from-blue-500/10 via-purple-500/5 to-transparent border border-blue-500/20 p-3.5 rounded-xl space-y-2 text-xs flex flex-col gap-1.5 shadow-xs">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="font-semibold text-xs text-sky-400 flex items-center gap-1.5">
                   <Languages className="w-3.5 h-3.5 text-sky-400" /> Auto-Translated Review
@@ -212,24 +221,9 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
       {/* AI Reply / Draft Section */}
       <CardContent className="p-5 pt-0 space-y-4">
         {/* Existing Pushed Developer Reply Box */}
-        {review.pushedReply && (
-          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-foreground flex flex-col gap-2 shadow-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-emerald-400 font-mono text-[11px] font-semibold">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                <span>Live Developer Reply on Play Store</span>
-              </div>
-              <span className="text-[10px] text-muted-foreground font-mono">
-                {new Date(review.pushedReply.pushedAt).toLocaleString('en-US')}
-              </span>
-            </div>
-            <p className="text-xs text-foreground/90 font-normal leading-relaxed bg-background/50 border border-emerald-500/20 p-3 rounded-xl italic">
-              "{typeof review.pushedReply.text === 'string' ? review.pushedReply.text : (review.pushedReply.text as any)?.text || JSON.stringify(review.pushedReply.text)}"
-            </p>
-          </div>
-        )}
+        {review.pushedReply && <PushedReplyBox pushedReply={review.pushedReply} />}
 
-        <div className="bg-gradient-to-b from-muted/50 to-muted/20 border border-border/70 rounded-2xl p-4 flex flex-col gap-3.5 shadow-xs">
+        <div className="bg-linear-to-b from-muted/50 to-muted/20 border border-border/70 rounded-2xl p-4 flex flex-col gap-3.5 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
@@ -305,65 +299,14 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                 </div>
               )}
 
-              {/* Expandable Custom AI Instruction Panel */}
+              {/* Targeted Per-Review Custom Instructions Panel ("Instruct AI") */}
               {showInstructionInput && (
-                <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/25 space-y-2.5 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-purple-400 flex items-center gap-1.5">
-                      <Wand2 className="w-3.5 h-3.5" /> Additional Custom AI Instruction:
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-mono">Specify custom reply directions</span>
-                  </div>
-
-                  <Input
-                    type="text"
-                    value={customInstruction}
-                    onChange={(e) => setCustomInstruction(e.target.value)}
-                    placeholder='e.g. "Tell user we fixed this in v1.3", "Ask for crash log via support email", "Apologize & offer promo code"'
-                    className="h-8 text-xs font-normal bg-background/90 border-purple-500/30"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && customInstruction.trim()) {
-                        e.preventDefault();
-                        generateAIReply();
-                      }
-                    }}
-                  />
-
-                  {/* Quick Preset Instruction Chips */}
-                  <div className="flex items-center flex-wrap gap-1.5 pt-0.5">
-                    <span className="text-[10px] text-muted-foreground font-medium">Quick Presets:</span>
-                    {[
-                      "Ask for crash log & email support",
-                      "Mention fix coming in next build",
-                      "Apologize & offer promo code",
-                      "Ask user to re-rate if issue resolved"
-                    ].map((preset) => (
-                      <button
-                        type="button"
-                        key={preset}
-                        onClick={() => {
-                          setCustomInstruction(preset);
-                          generateAIReply(preset);
-                        }}
-                        className="px-2 py-0.5 text-[10px] rounded-md bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 transition-all cursor-pointer font-sans"
-                      >
-                        + {preset}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-end pt-1">
-                    <Button
-                      size="sm"
-                      onClick={() => generateAIReply()}
-                      disabled={isGenerating || !customInstruction.trim()}
-                      className="h-7 px-3 text-xs gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-medium shadow-xs"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      {isGenerating ? 'Regenerating...' : 'Regenerate with Instruction'}
-                    </Button>
-                  </div>
-                </div>
+                <InstructAiPanel
+                  customInstruction={customInstruction}
+                  setCustomInstruction={setCustomInstruction}
+                  generateAIReply={generateAIReply}
+                  isGenerating={isGenerating}
+                />
               )}
 
               <div className="flex items-center justify-between gap-2 pt-1">

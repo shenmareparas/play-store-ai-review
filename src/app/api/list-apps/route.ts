@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     let credentials;
     try {
       credentials = typeof credsJson === 'string' ? JSON.parse(credsJson) : credsJson;
-    } catch (e) {
+    } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid Service Account JSON format.' },
         { status: 400 }
@@ -37,11 +37,6 @@ export async function POST(req: Request) {
     const auth = new google.auth.GoogleAuth({
       credentials,
       scopes: ['https://www.googleapis.com/auth/androidpublisher'],
-    });
-
-    const androidpublisher = google.androidpublisher({
-      version: 'v3',
-      auth,
     });
 
     // Query Google Play Developer API publisher / applications list

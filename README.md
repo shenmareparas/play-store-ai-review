@@ -142,23 +142,33 @@ src/
 │   │   └── push-reply/route.ts            # Direct Play Console reply push
 │   ├── globals.css                        # Tailwind v4 + theme tokens
 │   ├── layout.tsx                         # Fonts + ThemeProvider
-│   └── page.tsx                           # Dashboard: tabs, filters, state
+│   └── page.tsx                           # Main app shell & layout coordinator
 ├── components/
 │   ├── ui/                                # shadcn/ui (Base UI primitives)
+│   ├── InstructAiPanel.tsx                # Expandable per-review directions panel
 │   ├── MetadataCard.tsx                   # Device / version / language badges
+│   ├── NavigationHeader.tsx               # Top header bar & tab navigation
 │   ├── PatchNotesManager.tsx              # Release notes editor + live fetch
-│   ├── ReviewCard.tsx                     # Review UI, translation, Instruct AI, push
-│   ├── SettingsTab.tsx                    # Credentials, prompt editor, placeholders
+│   ├── PushedReplyBox.tsx                 # Published developer reply box
+│   ├── ReviewCard.tsx                     # Review item UI & direct push
+│   ├── ReviewFeed.tsx                     # Review list renderer & empty state
+│   ├── ReviewFilterBar.tsx                # Search, filter, and sort controls
+│   ├── ReviewsHeaderControls.tsx          # CSV import, GCS sync, & live fetch buttons
+│   ├── SettingsTab.tsx                    # Credentials form & app package selector
+│   ├── SystemPromptSettingsCard.tsx       # System prompt editor & placeholder tags
 │   ├── ThemeToggle.tsx                    # Light / Dark / System
 │   └── theme-provider.tsx
 ├── data/
 │   └── mockData.ts                        # Empty default arrays
+├── hooks/
+│   └── usePlayStoreActions.ts             # Hook managing Play Store API calls
 ├── lib/
 │   ├── csvParser.ts                       # Play Console CSV parse & author sanitization
 │   ├── languageUtils.ts                   # ISO 639-1 → readable language names
+│   ├── reviewDedupe.ts                    # Dual-key deduplication helpers
 │   └── utils.ts                           # cn() helper
 └── types/
-    └── playstore.ts                       # Review, DeviceMetadata, config types
+    └── playstore.ts                       # Review, DeviceMetadata, config types & storage keys
 ```
 
 ---

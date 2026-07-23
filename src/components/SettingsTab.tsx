@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { SystemPromptSettingsCard } from './SystemPromptSettingsCard';
 
 const DEFAULT_PROMPT = `You are a professional Mobile App Support & Developer Relations representative responding to Google Play Store reviews for our Android Application.
 
@@ -134,6 +135,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
         body: JSON.stringify({ apiKey: apiKeyInput })
       });
 
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({ error: 'Error connecting to Gemini API.' }));
+        setModelFetchStatus(errData.error || 'Error connecting to Gemini API.');
+        return;
+      }
+
       const data = await res.json();
       if (data.success && data.models && data.models.length > 0) {
         setFetchedModels(data.models);
@@ -144,7 +151,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       } else {
         setModelFetchStatus(data.error || 'No models returned from API.');
       }
-    } catch (err) {
+    } catch {
       setModelFetchStatus('Error connecting to Gemini API.');
     } finally {
       setIsFetchingModels(false);
@@ -181,6 +188,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
         body: JSON.stringify({ serviceAccountJson: serviceAccountInput })
       });
 
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({ error: 'Error fetching apps list.' }));
+        setDetectStatus(errData.error || 'Error fetching apps list.');
+        return;
+      }
+
       const data = await res.json();
       if (data.success && data.apps && data.apps.length > 0) {
         setDetectedApps(data.apps);
@@ -188,7 +201,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       } else {
         setDetectStatus('No apps listed via API. Please type your Application Package Name manually or verify Google Play Console permissions.');
       }
-    } catch (err) {
+    } catch {
       setDetectStatus('Error fetching apps list.');
     } finally {
       setIsDetectingApps(false);
@@ -201,7 +214,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   return (
     <div className="max-w-4xl space-y-6 pb-12">
       {/* Top Status & Metrics Hero Banner */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-card via-card/90 to-card/70 border border-border/80 shadow-md backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl bg-linear-to-r from-card via-card/90 to-card/70 border border-border/80 shadow-md backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -234,7 +247,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Section 1: Play Console Credentials & App Package */}
-        <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-all duration-300 overflow-hidden shadow-xs">
+        <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-colors duration-300 overflow-hidden shadow-xs">
           <div className="p-4 sm:p-5 bg-muted/30 border-b border-border/40 flex items-center gap-3.5">
             <div className="shrink-0 p-2.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" />
@@ -251,7 +264,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
             {/* Service Account JSON */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <label htmlFor="service-account-json-input" className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
                   <Key className="w-3.5 h-3.5 text-emerald-400" />
                   Google Cloud Service Account Credentials (JSON)
                 </label>
@@ -283,6 +296,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
               </div>
 
               <textarea
+                id="service-account-json-input"
                 rows={5}
                 value={serviceAccountInput}
                 onChange={(e) => setServiceAccountInput(e.target.value)}
@@ -314,13 +328,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
 
             {/* Application Package Name */}
             <div>
-              <label className="text-xs font-semibold text-foreground block mb-1.5">
+              <label htmlFor="package-name-input" className="text-xs font-semibold text-foreground block mb-1.5 cursor-pointer">
                 Application Package Name (Android App ID)
               </label>
 
               {detectedApps.length > 0 ? (
                 <div className="space-y-2">
                   <select
+                    id="package-name-input"
+                    aria-label="Application Package Name"
                     value={packageNameInput}
                     onChange={(e) => setPackageNameInput(e.target.value)}
                     className="w-full h-9 font-mono text-xs p-2 rounded-xl bg-background border border-input text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -337,6 +353,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
                 </div>
               ) : (
                 <Input
+                  id="package-name-input"
                   type="text"
                   value={packageNameInput}
                   onChange={(e) => setPackageNameInput(e.target.value)}
@@ -349,7 +366,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
             {/* Storage Bucket URI */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <label htmlFor="storage-bucket-input" className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
                   <HardDrive className="w-3.5 h-3.5 text-sky-400" />
                   Play Console Cloud Storage Bucket URI
                 </label>
@@ -379,6 +396,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
               </div>
 
               <Input
+                id="storage-bucket-input"
                 type="text"
                 value={storageBucketInput}
                 onChange={(e) => setStorageBucketInput(e.target.value)}
@@ -393,7 +411,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
         </div>
 
         {/* Section 2: Gemini AI Engine Configuration */}
-        <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-all duration-300 overflow-hidden shadow-xs">
+        <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-colors duration-300 overflow-hidden shadow-xs">
           <div className="p-4 sm:p-5 bg-muted/30 border-b border-border/40 flex items-center gap-3.5">
             <div className="shrink-0 p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
               <Cpu className="w-5 h-5" />
@@ -409,7 +427,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
           <div className="p-4 sm:p-6 space-y-5">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <label htmlFor="gemini-api-key-input" className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
                   Gemini API Key
                 </label>
                 <Dialog>
@@ -440,6 +458,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
 
               <div className="relative">
                 <Input
+                  id="gemini-api-key-input"
                   type={showApiKey ? "text" : "password"}
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
@@ -480,10 +499,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
 
             {fetchedModels.length > 0 && (
               <div className="pt-1">
-                <label className="text-xs font-semibold text-foreground block mb-1.5">
+                <label htmlFor="gemini-model-select" className="text-xs font-semibold text-foreground block mb-1.5 cursor-pointer">
                   Select Gemini AI Model ({fetchedModels.length} Models Available)
                 </label>
                 <select
+                  id="gemini-model-select"
+                  aria-label="Select Gemini AI Model"
                   value={modelInput}
                   onChange={(e) => setModelInput(e.target.value)}
                   className="w-full h-9 font-mono text-xs p-2 rounded-xl bg-background border border-input text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -503,106 +524,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
         </div>
 
         {/* Section 3: AI System Prompt & Interactive Click-to-Insert Placeholders */}
-        <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-all duration-300 overflow-hidden shadow-xs">
-          <div className="p-4 sm:p-5 bg-muted/30 border-b border-border/40 flex items-center gap-3.5">
-            <div className="shrink-0 p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div className="space-y-0.5">
-              <h3 className="text-sm font-bold text-foreground tracking-tight">Gemini AI System Prompt Configuration</h3>
-              <p className="text-xs text-muted-foreground">
-                Customize the instruction prompt sent to Gemini for review responses, or set via <code className="font-mono text-[11px] bg-muted px-1 rounded">GEMINI_SYSTEM_PROMPT</code> in .env.local.
-              </p>
-            </div>
-          </div>
-
-          <div className="p-4 sm:p-6 space-y-5">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Terminal className="w-3.5 h-3.5 text-amber-400" />
-                    AI System Prompt
-                  </label>
-
-                  {insertedNotice && (
-                    <span className="text-[11px] text-emerald-400 font-mono font-medium animate-in fade-in slide-in-from-left-2 duration-200">
-                      ✓ {insertedNotice}
-                    </span>
-                  )}
-                </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setCustomPromptInput(DEFAULT_PROMPT)}
-                  className="h-6 px-2 text-[11px] text-muted-foreground hover:text-amber-400 gap-1 font-medium"
-                >
-                  <RotateCcw className="w-3 h-3 text-amber-400" /> Reset to Default Prompt
-                </Button>
-              </div>
-
-              <textarea
-                ref={textareaRef}
-                rows={10}
-                value={customPromptInput}
-                onChange={(e) => setCustomPromptInput(e.target.value)}
-                placeholder={DEFAULT_PROMPT}
-                className="w-full font-mono text-[11px] p-4 rounded-xl bg-background/80 border border-input text-foreground focus:outline-none focus:ring-1 focus:ring-ring leading-relaxed shadow-2xs"
-              />
-
-              {/* Interactive Click-to-Insert Placeholders Grid */}
-              <div className="mt-3 p-4 rounded-2xl bg-muted/20 border border-border/50 space-y-2.5">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-sky-400" />
-                    Available Placeholders (Click any tag to insert at cursor position):
-                  </div>
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    {PLACEHOLDERS.length} Available Tokens
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {PLACEHOLDERS.map((tag) => (
-                    <button
-                      type="button"
-                      key={tag.name}
-                      onClick={() => handleInsertPlaceholder(tag.name)}
-                      className="group flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25 hover:border-sky-500/40 text-sky-400 hover:text-sky-300 transition-all duration-200 shadow-2xs active:scale-95 cursor-pointer"
-                      title={`Click to insert ${tag.name} into prompt`}
-                    >
-                      <Plus className="w-3 h-3 text-sky-400 group-hover:scale-125 transition-transform" />
-                      <span className="font-semibold">{tag.name}</span>
-                      <span className="text-[10px] opacity-70 font-sans">({tag.desc})</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Save Actions Bar */}
-            <div className="flex items-center justify-between pt-3 border-t border-border/40">
-              <div className="flex items-center gap-2">
-                {savedSuccess ? (
-                  <span className="text-xs text-emerald-400 flex items-center gap-1.5 font-medium animate-in fade-in duration-200">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" /> All Settings Saved & Persisted!
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-muted-foreground font-mono">
-                    Settings persist across sessions in browser localStorage.
-                  </span>
-                )}
-              </div>
-
-              <Button type="submit" size="sm" className="h-9 px-5 gap-2 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs">
-                <Check className="w-4 h-4" />
-                Save Settings
-              </Button>
-            </div>
-          </div>
-        </div>
+        <SystemPromptSettingsCard
+          customPromptInput={customPromptInput}
+          setCustomPromptInput={setCustomPromptInput}
+          savedSuccess={savedSuccess}
+        />
       </form>
     </div>
   );

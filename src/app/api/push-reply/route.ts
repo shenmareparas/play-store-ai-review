@@ -65,7 +65,7 @@ export async function POST(req: Request) {
     let credentials;
     try {
       credentials = typeof credsJson === 'string' ? JSON.parse(credsJson) : credsJson;
-    } catch (e) {
+    } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid Service Account JSON format.' },
         { status: 400 }
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
       },
     });
 
-    const resultText = response.data.replyRecord?.replyText || replyText;
+    const resultText = response.data.result?.replyText || replyText;
 
     return NextResponse.json({
       success: true,

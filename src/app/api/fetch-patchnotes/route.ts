@@ -6,6 +6,8 @@ interface FetchPatchNotesRequest {
   serviceAccountJson?: string;
 }
 
+const KNOWN_TRACK_NAMES = ['production', 'beta', 'alpha', 'internal'] as const;
+
 export async function POST(req: Request) {
   try {
     const body: FetchPatchNotesRequest = await req.json();
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
     let credentials;
     try {
       credentials = typeof credsJson === 'string' ? JSON.parse(credsJson) : credsJson;
-    } catch (e) {
+    } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid Service Account JSON format.' },
         { status: 400 }
@@ -63,61 +65,64 @@ export async function POST(req: Request) {
       );
     }
 
-    const knownTrackNames = ['production', 'beta', 'alpha', 'internal'];
     const patchNotesList: any[] = [];
     const processedVersions = new Set<string>();
 
-    for (const trackName of knownTrackNames) {
-      try {
-        const trackRes = await androidpublisher.edits.tracks.get({
+    const trackResponses = await Promise.allSettled(
+      KNOWN_TRACK_NAMES.map(trackName =>
+        androidpublisher.edits.tracks.get({
           packageName,
           editId,
           track: trackName
-        });
+        }).then(res => ({ trackName, trackRes: res }))
+      )
+    );
 
-        const releases = trackRes.data.releases || [];
-        releases.forEach((rel: any) => {
-          const releaseNotes = rel.releaseNotes || [];
-          const englishNote = releaseNotes.find((n: any) => n.language?.toLowerCase() === 'en-us' || n.language?.toLowerCase() === 'en') || releaseNotes[0];
-          
-          const noteText = englishNote?.text?.trim() || '';
-          const versionCode = rel.versionCodes?.[0] ? Number(rel.versionCodes[0]) : 1;
-          
-          let rawVersionName = rel.name || `${versionCode}`;
-          if (rawVersionName.startsWith('v')) rawVersionName = rawVersionName.substring(1);
+    for (const result of trackResponses) {
+      if (result.status !== 'fulfilled') continue;
+      const { trackName, trackRes } = result.value;
 
-          const versionName = rawVersionName;
-          const key = `${versionName}-${versionCode}`;
+      const releases = trackRes.data.releases || [];
+      releases.forEach((rel: any) => {
+        const releaseNotes = rel.releaseNotes || [];
+        const englishNote = releaseNotes.find((n: any) => n.language?.toLowerCase() === 'en-us' || n.language?.toLowerCase() === 'en') || releaseNotes[0];
+        
+        const noteText = englishNote?.text?.trim() || '';
+        const versionCode = rel.versionCodes?.[0] ? Number(rel.versionCodes[0]) : 1;
+        
+        let rawVersionName = rel.name || `${versionCode}`;
+        if (rawVersionName.startsWith('v')) rawVersionName = rawVersionName.substring(1);
 
-          const lines = noteText ? noteText.split('\n').map((l: string) => l.trim()).filter(Boolean) : [];
-          const bugFixes = lines.filter((l: string) => l.toLowerCase().includes('fix') || l.toLowerCase().includes('resolved') || l.toLowerCase().includes('bug'));
-          const highlights = lines.filter((l: string) => !bugFixes.includes(l));
+        const versionName = rawVersionName;
+        const key = `${versionName}-${versionCode}`;
 
-          if (!processedVersions.has(key)) {
-            processedVersions.add(key);
+        const lines = noteText ? noteText.split('\n').map((l: string) => l.trim()).filter(Boolean) : [];
+        const bugFixes = lines.filter((l: string) => l.toLowerCase().includes('fix') || l.toLowerCase().includes('resolved') || l.toLowerCase().includes('bug'));
+        const bugFixesSet = new Set(bugFixes);
+        const highlights = lines.filter((l: string) => !bugFixesSet.has(l));
 
-            patchNotesList.push({
-              id: `patch-${versionName}-${versionCode}`,
-              versionName,
-              versionCode,
-              releaseDate: new Date().toISOString().split('T')[0],
-              title: `Release v${versionName} (Build ${versionCode}) - ${trackName.toUpperCase()}`,
-              highlights: highlights.length > 0 ? highlights : [noteText || `Release build ${versionCode} (${rel.status || 'Archived'})`],
-              bugFixes,
-              knownIssues: [],
-              status: trackName === 'production' && (rel.status === 'completed' || rel.status === 'inProgress') ? 'CURRENT' : 'ARCHIVED'
-            });
-          }
-        });
-      } catch (tErr) {
-        // Track might not exist for this app, ignore and continue
-      }
+        if (!processedVersions.has(key)) {
+          processedVersions.add(key);
+
+          patchNotesList.push({
+            id: `patch-${versionName}-${versionCode}`,
+            versionName,
+            versionCode,
+            releaseDate: new Date().toISOString().split('T')[0],
+            title: `Release v${versionName} (Build ${versionCode}) - ${trackName.toUpperCase()}`,
+            highlights: highlights.length > 0 ? highlights : [noteText || `Release build ${versionCode} (${rel.status || 'Archived'})`],
+            bugFixes,
+            knownIssues: [],
+            status: trackName === 'production' && (rel.status === 'completed' || rel.status === 'inProgress') ? 'CURRENT' : 'ARCHIVED'
+          });
+        }
+      });
     }
 
     // Clean up edit session
     try {
       await androidpublisher.edits.delete({ packageName, editId });
-    } catch (e) {
+    } catch {
       // Ignore delete errors
     }
 
@@ -155,7 +160,7 @@ export async function POST(req: Request) {
           }
         }
       });
-    } catch (e) {
+    } catch {
       // Ignore review inspection error
     }
 

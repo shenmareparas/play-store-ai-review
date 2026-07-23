@@ -210,11 +210,13 @@ async function translateToEnglishFree(text: string): Promise<string | undefined>
     const freeTransRes = await fetch(
       `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`
     );
-    const freeData = await freeTransRes.json();
-    if (freeData && freeData[0] && Array.isArray(freeData[0])) {
-      const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
-      if (transResult && transResult.toLowerCase() !== text.toLowerCase()) {
-        return transResult;
+    if (freeTransRes.ok) {
+      const freeData = await freeTransRes.json();
+      if (freeData && freeData[0] && Array.isArray(freeData[0])) {
+        const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
+        if (transResult && transResult.toLowerCase() !== text.toLowerCase()) {
+          return transResult;
+        }
       }
     }
   } catch (err) {

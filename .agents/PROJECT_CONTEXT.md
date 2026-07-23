@@ -124,9 +124,18 @@ Defined in `src/types/playstore.ts`.
 
 | Component | Responsibility |
 |-----------|----------------|
-| `page.tsx` | Dashboard tabs, filters, state, merge, batch replies, toast notifications |
-| `ReviewCard` | Star rating, metadata, Instruct AI panel, live reply box, character counter, direct push |
-| `MetadataCard` | Device / version / OS / language / RAM badges |
-| `PatchNotesManager` | Release notes editor, live track fetch |
-| `SettingsTab` | Service account JSON, App ID, Storage URI, Gemini key, dynamic model selector, system prompt editor & click-to-insert placeholders |
-| `ThemeToggle` / `theme-provider` | Light / Dark / System mode |
+| `page.tsx` | Main application layout container, state coordination, and tab rendering |
+| `NavigationHeader.tsx` | Top application header bar, title badge, and tab navigation controls |
+| `ReviewFilterBar.tsx` | Filter bar: search input, rating/status/version dropdowns, sort controls, and dedupe action |
+| `ReviewsHeaderControls.tsx` | Action buttons bar: CSV upload, GCS Cloud Sync, live fetch, and batch generation |
+| `ReviewFeed.tsx` | Review list container, empty state renderer, and pagination/card grid |
+| `ReviewCard.tsx` | Review item container, star rating, translation banner, character counter, direct push |
+| `InstructAiPanel.tsx` | Expandable targeted per-review developer directions panel + preset chips |
+| `PushedReplyBox.tsx` | Live published developer reply box with explicit UTC timezone timestamp |
+| `MetadataCard.tsx` | Device model, app version, Android OS, language, and RAM badges |
+| `PatchNotesManager.tsx` | Track release notes editor, live track fetch, and version stubs |
+| `SettingsTab.tsx` | Credentials form, package name detector, GCS URI, and Gemini model selector |
+| `SystemPromptSettingsCard.tsx` | Custom AI system prompt editor & interactive click-to-insert placeholder tags |
+| `usePlayStoreActions.ts` | Custom hook managing Play Store API integration, CSV parsing, GCS sync, & batch actions |
+| `reviewDedupe.ts` | Dual-key review deduplication & author name language code sanitization helpers |
+| `ThemeToggle` / `theme-provider` | Light / Dark / System mode switcher |

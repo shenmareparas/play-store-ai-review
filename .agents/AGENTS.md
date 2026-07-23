@@ -79,13 +79,13 @@ Use this file as the source of truth for coding conventions and product constrai
     - Persist with reviews/config in `localStorage`.
     - AI generation must receive the current `patchNotes` array.
 
-12. **localStorage keys** (keep stable)
-    - `playstore_ai_config`
-    - `playstore_ai_reviews`
-    - `playstore_ai_patchnotes`
+12. **localStorage keys** (versioned via `PLAYSTORE_STORAGE_KEYS` in `playstore.ts`)
+    - `playstore_ai_config_v1`
+    - `playstore_ai_reviews_v1`
+    - `playstore_ai_patchnotes_v1`
 
 13. **UI / framework conventions**
-    - Date formatting: always pass an explicit locale (e.g. `'en-US'`) to avoid SSR/client hydration mismatches.
+    - Date formatting: always pass explicit locale and timezone (e.g. `'en-US'` with `timeZone: 'UTC'`) to avoid SSR/client hydration mismatches.
     - Base UI triggers: use `render={<Component />}` (not `asChild`) on `DialogTrigger`, `SelectTrigger`, `DropdownMenuTrigger`, etc.
     - Keep `suppressHydrationWarning` on `<html>` and `<body>` in `layout.tsx`.
     - Filter bar glass style: `bg-card/70 backdrop-blur-md`; show “Showing X of Y reviews”.
@@ -107,14 +107,16 @@ Use this file as the source of truth for coding conventions and product constrai
 
 | Area | Primary files |
 |------|----------------|
-| Dashboard state / filters / merge | `src/app/page.tsx` |
-| Review UI + generate/push/instruct UX | `src/components/ReviewCard.tsx` |
-| Settings / system prompt / models / apps | `src/components/SettingsTab.tsx` |
+| Dashboard UI & Routing | `src/app/page.tsx`, `src/components/NavigationHeader.tsx` |
+| Review feed & Filter controls | `src/components/ReviewFeed.tsx`, `src/components/ReviewFilterBar.tsx`, `src/components/ReviewsHeaderControls.tsx` |
+| Review UI & subcomponents | `src/components/ReviewCard.tsx`, `src/components/InstructAiPanel.tsx`, `src/components/PushedReplyBox.tsx` |
+| Settings UI & subcomponents | `src/components/SettingsTab.tsx`, `src/components/SystemPromptSettingsCard.tsx` |
+| Play Store API custom hook & dedupe | `src/hooks/usePlayStoreActions.ts`, `src/lib/reviewDedupe.ts` |
 | Patch notes UI | `src/components/PatchNotesManager.tsx` |
 | Metadata chips | `src/components/MetadataCard.tsx` |
 | CSV parsing & author sanitization | `src/lib/csvParser.ts` |
 | Language labels | `src/lib/languageUtils.ts` |
-| Shared types | `src/types/playstore.ts` |
+| Shared types & Storage keys | `src/types/playstore.ts` |
 | API surface | `src/app/api/*/route.ts` |
 
 ## What not to do
