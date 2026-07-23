@@ -1,57 +1,118 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# Play Store AI Review & Response Manager - Agent Guidelines
+# Play Store AI Review & Response Manager — Agent Guidelines
+
+Use this file as the source of truth for coding conventions and product constraints in this repo.
 
 ## Tech Stack & Architecture
-- **Framework**: Next.js 14+ (App Router, Server Actions, API Routes)
-- **Runtime & Package Manager**: `bun` (Use `bun add`, `bun run dev`, `bun run build`)
-- **Google Play Developer API**: Official `googleapis` (`androidpublisher_v3`) for live review fetching, live release notes fetching, app package discovery, and official developer reply pushes.
-- **UI Components**: `shadcn/ui` with `@base-ui/react` primitives (`Card`, `Badge`, `Button`, `Dialog`, `Select`, `Textarea`, `Input`)
-- **Styling**: Tailwind CSS v4 with HSL / OKLCH design tokens in `globals.css`
-- **Typography**: Google Fonts via `next/font/google` (`Inter`, `Plus_Jakarta_Sans`, `JetBrains_Mono`)
-- **Theming**: `next-themes` (`ThemeProvider` with `defaultTheme="system"`, `ThemeToggle`)
-- **AI Engine**: Google Gemini API (`@google/genai`) with dynamic model discovery via `/api/list-models` (`gemini-2.0-flash`, `gemini-1.5-flash`, `gemini-1.5-pro`, etc.) and smart fallback generator
 
-## Component & API Rules
+- **Framework**: Next.js 16 (App Router). Main UI is a client page (`src/app/page.tsx`); server work lives in API routes under `src/app/api/*/route.ts`.
+- **Runtime & package manager**: Bun only (`bun add`, `bun dev`, `bun run build`, `bun run lint`).
+- **React**: 19.x.
+- **Google Play Developer API**: `googleapis` → `androidpublisher` v3 for live reviews, track release notes, app discovery, and `reviews.reply` pushes.
+- **Historical reviews**: `@google-cloud/storage` (`/api/fetch-bucket-reviews`) + client/server CSV parsing (`src/lib/csvParser.ts`).
+- **AI**: `@google/genai` with dynamic model discovery via `/api/list-models`. Default model id: `gemini-2.0-flash`. Smart rule-based fallback when no key / Gemini fails.
+- **UI**: shadcn/ui (`base-nova` style) on `@base-ui/react` primitives — `Card`, `Badge`, `Button`, `Dialog`, `Select`, `Textarea`, `Input`, `DropdownMenu`.
+- **Styling**: Tailwind CSS v4; design tokens in `src/app/globals.css`.
+- **Typography**: `next/font/google` — Inter, Plus Jakarta Sans, JetBrains Mono.
+- **Theming**: `next-themes` (`ThemeProvider` `defaultTheme="system"`, `ThemeToggle`).
+- **Icons**: `lucide-react`.
 
-1. **Live Review & Patch Notes Pure State**:
-   - The reviews and patch notes state strictly operate on live data fetched via `/api/fetch-reviews` and `/api/fetch-patchnotes`. No mock/simulated reviews or hardcoded fake release notes are auto-loaded.
+## Product Rules (do not regress)
 
-2. **Google Play Developer API Credentials & App Discovery**:
-   - `fetch-reviews`, `fetch-patchnotes`, `list-apps`, and `push-reply` API routes require Google Cloud Service Account Credentials (JSON format) and Application Package Name.
-   - Credentials can be configured in Settings tab or loaded via `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` env variable.
-   - The `list-apps` route allows auto-detecting authorized Play Console applications.
+1. **Live-only default state**
+   - Reviews and patch notes start empty (`src/data/mockData.ts` is empty arrays only).
+   - Never auto-load fake/mock reviews.
 
-3. **Dynamic Gemini Model Discovery & Model Badge**:
-   - `list-models` API route queries live available Gemini models from Google AI Studio.
-   - The UI displays an exact model badge (e.g. `gemini-2.0-flash`) on each AI response card.
+2. **Credentials & package name**
+   - Routes needing Play access: `fetch-reviews`, `fetch-patchnotes`, `list-apps`, `push-reply`, `fetch-bucket-reviews`.
+   - Accept service account JSON from request body **or** `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+   - Package name required for review fetch / push / patch notes.
+   - Optional storage URI: UI config or `GOOGLE_PLAY_STORAGE_URI`.
+   - Gemini: UI key or `GEMINI_API_KEY`.
 
-4. **Zero-Cost Review Translation**:
-   - Uses Google Play Console native free auto-translations (`userComment.originalText` vs `userComment.text`) and free Google Translate endpoint fallback for zero AI token cost.
-   - Displays human-readable language names (e.g. Spanish, Hindi, French, German) using `languageUtils.ts`.
+3. **Three review ingestion paths**
+   - **Live** (`/api/fetch-reviews`): merge into existing list with dual-key dedupe.
+   - **CSV upload** (`parsePlayConsoleCsv` on client): merge + dedupe; filter by `config.packageName` when possible.
+   - **GCS sync** (`/api/fetch-bucket-reviews`): download all matching CSVs; **replaces** the full local review list (by id map). Filter files/rows by package name when present.
 
-5. **Date Formatting**:
-   - Always specify explicit locale (e.g. `'en-US'`) in `toLocaleDateString` or `toLocaleString` to prevent SSR/client hydration mismatches.
+4. **Dual-key deduplication**
+   - Always merge by **Review ID** and **content signature**  
+     `authorName_reviewText.trim()_reviewDate.substring(0, 10)`.
+   - Preserve existing `aiReply` / `pushedReply` when merging.
+   - Auto-dedupe on mount from `localStorage`; expose **Deduplicate Storage** in the filter bar.
 
-6. **Base UI & Shadcn Triggers**:
-   - Use `render={<Component />}` prop on primitive triggers (such as `DropdownMenuTrigger` or `SelectTrigger`), rather than `asChild` to match `@base-ui/react` component signatures.
+5. **Zero-cost translation**
+   - Prefer Play native free translation (`originalText` + English `text`).
+   - Else free Translate `client=gtx` for non-English language codes or non-ASCII review text.
+   - Display language names via `getReadableLanguageName` in `languageUtils.ts` — do not invent a paid translation path.
 
-7. **Hydration Warnings**:
-   - HTML `<body>` in `layout.tsx` must keep `suppressHydrationWarning` to account for client-side browser extension attribute injections.
+6. **AI reply guardrails** (`generate-reply`)
+   - Prompt context: author, rating, review text, device metadata, all patch notes, `replyTone`.
+   - Explicit instruction: **do not** put device names, OS versions, app version numbers, or build numbers in the generated reply body.
+   - Keep replies short (Play Store–friendly paragraphs, no markdown headers/bullets).
+   - Return actual model id used; UI shows that badge on the card.
+   - Fallback engine must still return `success: true` with a usable `replyText`.
 
-8. **Contextual AI Prompts & Omission Constraints**:
-   - All AI reply generation in `src/app/api/generate-reply/route.ts` passes user rating, user name, and active release patch notes.
-   - Explicit instruction enforced: Do NOT include app version numbers, build numbers, device model names, or Android OS versions in the generated response text.
+7. **Push to Play**
+   - Only via `/api/push-reply` → `androidpublisher.reviews.reply`.
+   - Requires real Play **Review ID**; never claim success without API success.
+   - On success, set `status: 'REPLIED'` and populate `pushedReply`.
 
-9. **Cloud Storage URI Sync & CSV Historical Import**:
-   - `/api/fetch-bucket-reviews` connects via `@google-cloud/storage` to user's `gs://pubsite_prod_rev_.../reviews/` URI using Service Account JSON.
-   - Parses all historical monthly CSV review reports without arbitrary limits and auto-translates foreign reviews at zero cost.
-   - Enforces package name filtering (`config.packageName`) on both bucket file paths and CSV rows to isolate reviews to the target app.
+8. **Patch notes**
+   - Live fetch from production/beta/alpha/internal tracks + optional review-derived historical stubs.
+   - Persist with reviews/config in `localStorage`.
+   - AI generation must receive the current `patchNotes` array.
 
-10. **Dual-Key Review Deduplication**:
-    - All review merging strictly deduplicates by **Review ID** and **Content Signature** (`authorName_reviewText_reviewDate`) to prevent duplicates when re-fetching or re-syncing.
-    - Includes a one-click **Deduplicate Storage** action in the filter bar and auto-deduplicates on mount.
+9. **localStorage keys** (keep stable)
+   - `playstore_ai_config`
+   - `playstore_ai_reviews`
+   - `playstore_ai_patchnotes`
 
-11. **Modern Filter Bar & Card Layout**:
-    - The filter bar uses a glassmorphism container (`bg-card/70 backdrop-blur-md`) with icons on all controls, status badges, and rounded count pills (`Showing X of Y reviews`).
-    - Developer reply cards are positioned above the AI generator in `ReviewCard.tsx` with formatted timestamp and live reply text safely extracted.
+10. **UI / framework conventions**
+    - Date formatting: always pass an explicit locale (e.g. `'en-US'`) to avoid SSR/client hydration mismatches.
+    - Base UI triggers: use `render={<Component />}` (not `asChild`) on `DialogTrigger`, `SelectTrigger`, `DropdownMenuTrigger`, etc.
+    - Keep `suppressHydrationWarning` on `<html>` and `<body>` in `layout.tsx`.
+    - Filter bar glass style: `bg-card/70 backdrop-blur-md`; show “Showing X of Y reviews”.
+    - In `ReviewCard`, **live developer reply** block sits **above** the AI generator.
+
+11. **Filters & batch actions**
+    - Search: author, review text, device name.
+    - Sort: `NEWEST` | `OLDEST` | `RATING_LOW` | `RATING_HIGH`.
+    - Filters: rating, status (`PENDING` / `REPLIED`), dynamic app version list.
+    - Batch Reply: generate for reviews with no `aiReply` and status ≠ `REPLIED`.
+
+12. **Types** (`src/types/playstore.ts`)
+    - Prefer extending existing `Review`, `DeviceMetadata`, `ReleasePatchNote`, `PlayStoreConfig` rather than inventing parallel shapes.
+    - Review status: `'PENDING' | 'APPROVED' | 'REPLIED' | 'DISMISSED'`.
+    - `replyTone`: `'Professional' | 'Empathetic & Friendly' | 'Concise & Direct' | 'Technical Support'`.
+    - `isMockMode` exists on config but is not a live mock data path — do not reintroduce mock seed data.
+
+## File ownership map
+
+| Area | Primary files |
+|------|----------------|
+| Dashboard state / filters / merge | `src/app/page.tsx` |
+| Review UI + generate/push UX | `src/components/ReviewCard.tsx` |
+| Settings / models / apps | `src/components/SettingsTab.tsx` |
+| Patch notes UI | `src/components/PatchNotesManager.tsx` |
+| Metadata chips | `src/components/MetadataCard.tsx` |
+| CSV parsing | `src/lib/csvParser.ts` |
+| Language labels | `src/lib/languageUtils.ts` |
+| Shared types | `src/types/playstore.ts` |
+| API surface | `src/app/api/*/route.ts` |
+
+## What not to do
+
+- Do not add OpenAI/Anthropic as the default AI path; Gemini + fallback is the product.
+- Do not hardcode fake reviews or release notes into initial state.
+- Do not remove dual-key dedupe when changing merge logic.
+- Do not use `asChild` on Base UI trigger components.
+- Do not omit package-name filtering for multi-app GCS buckets / multi-app CSVs.
+- Do not document or implement paid Translate as required for non-English reviews.
+
+## When changing behavior
+
+1. Update types in `playstore.ts` first if the data shape changes.
+2. Keep API error responses consistent: `{ success: false, error, isCredentialError? | isBucketError? | isKeyMissing? }`.
+3. After feature work, update `README.md` and `.agents/PROJECT_CONTEXT.md` if architecture or user-facing flows changed.
 <!-- END:nextjs-agent-rules -->
