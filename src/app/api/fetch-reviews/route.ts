@@ -127,7 +127,13 @@ export async function POST(req: Request) {
               if (freeTransRes.ok) {
                 const freeData = await freeTransRes.json();
                 if (freeData && freeData[0] && Array.isArray(freeData[0])) {
-                  translatedText = freeData[0].map((part: any) => part[0]).join('').trim();
+                  const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
+                  if (transResult && transResult.toLowerCase() !== reviewText.toLowerCase()) {
+                    translatedText = transResult;
+                    if (freeData[2] && typeof freeData[2] === 'string') {
+                      originalLanguage = freeData[2];
+                    }
+                  }
                 }
               }
             } catch (freeErr) {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Sparkles } from 'lucide-react';
 
 import { Review, ReleasePatchNote, PlayStoreConfig, PLAYSTORE_STORAGE_KEYS } from '@/types/playstore';
@@ -48,9 +48,9 @@ export default function Home() {
     }
   }, []);
 
-  const updateAndSaveReviews = (updater: (prev: Review[]) => Review[]) => {
+  const updateAndSaveReviews = useCallback((updater: (prev: Review[]) => Review[]) => {
     setReviews(prev => updater(prev));
-  };
+  }, []);
 
   useEffect(() => {
     if (isMounted && typeof window !== 'undefined') {
@@ -58,16 +58,16 @@ export default function Home() {
     }
   }, [reviews, isMounted]);
 
-  const mergeReviews = (incomingReviews: Review[]) => {
+  const mergeReviews = useCallback((incomingReviews: Review[]) => {
     updateAndSaveReviews(prev => deduplicateReviews(prev, incomingReviews));
-  };
+  }, [updateAndSaveReviews]);
 
-  const updateAndSavePatchNotes = (newPatchNotes: ReleasePatchNote[]) => {
+  const updateAndSavePatchNotes = useCallback((newPatchNotes: ReleasePatchNote[]) => {
     setPatchNotes(newPatchNotes);
     if (typeof window !== 'undefined') {
       localStorage.setItem(PLAYSTORE_STORAGE_KEYS.PATCHNOTES, JSON.stringify(newPatchNotes));
     }
-  };
+  }, []);
 
   const [config, setConfig] = useState<PlayStoreConfig>(() => {
     if (typeof window !== 'undefined') {
@@ -116,7 +116,7 @@ export default function Home() {
   };
 
   // Update a review reply in local state
-  const handleUpdateReply = (reviewId: string, replyText: string, status: Review['status'] = 'PENDING', modelName?: string, translatedReplyText?: string) => {
+  const handleUpdateReply = useCallback((reviewId: string, replyText: string, status: Review['status'] = 'PENDING', modelName?: string, translatedReplyText?: string) => {
     updateAndSaveReviews(prev =>
       prev.map(r => {
         if (r.id === reviewId) {
@@ -134,7 +134,7 @@ export default function Home() {
         return r;
       })
     );
-  };
+  }, [updateAndSaveReviews, config.geminiModel, config.geminiApiKey]);
 
   const {
     isFetchingLive,
@@ -171,11 +171,12 @@ export default function Home() {
 
   // Automatically fetch live reviews and patch notes on app load if credentials are configured
   useEffect(() => {
-    if (config.packageName && config.serviceAccountJson) {
+    if (isMounted && config.packageName && config.serviceAccountJson) {
       handleFetchLiveReviews();
       handleFetchLivePatchNotes();
     }
-  }, [config.packageName, config.serviceAccountJson, handleFetchLiveReviews, handleFetchLivePatchNotes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMounted, config.packageName, config.serviceAccountJson]);
 
   // Dynamic app version list extracted from live reviews
   const availableVersions = useMemo(() => {
