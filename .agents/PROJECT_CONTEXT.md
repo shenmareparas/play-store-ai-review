@@ -139,3 +139,15 @@ Defined in `src/types/playstore.ts`.
 | `usePlayStoreActions.ts` | Custom hook managing Play Store API integration, CSV parsing, GCS sync, & batch actions |
 | `reviewDedupe.ts` | Dual-key review deduplication & author name language code sanitization helpers |
 | `ThemeToggle` / `theme-provider` | Light / Dark / System mode switcher |
+
+---
+
+## Code Health, React Doctor & Diagnostics
+
+- **Tooling**: React Doctor (`bunx react-doctor@latest`) configured via `doctor.config.json`.
+- **Skills Directory**: [`.agents/skills/react-doctor/`](file:///Users/parasshenmare/Developer/other_projects/play-store-ai-review/.agents/skills/react-doctor) with `bunx` workflow recipes and rules reference (`references/explain.md`).
+- **Config Overrides**: `doctor.config.json` ignores `react-doctor/only-export-components` for shadcn UI components exporting variant helpers (`badgeVariants`, `buttonVariants`).
+- **Hydration & Architecture**:
+  - `useSyncExternalStore` handles SSR/client hydration mounting checks in `src/app/page.tsx` with zero initial flicker.
+  - Async operations and background ticker timers in `usePlayStoreActions.ts` are bound to `useEffect` with guaranteed cleanup on unmount.
+  - Form controls throughout modal dialogues (e.g. `PatchNotesManager.tsx`) enforce explicit `htmlFor` / `id` bindings.

@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Review, ReleasePatchNote, PlayStoreConfig } from '@/types/playstore';
 import { parsePlayConsoleCsv } from '@/lib/csvParser';
 
@@ -33,6 +31,21 @@ export function usePlayStoreActions({
   const [isFetchingPatchNotes, setIsFetchingPatchNotes] = useState(false);
   const [isBatchGenerating, setIsBatchGenerating] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+
+  // Cycle sync status messaging during bucket fetch with cleanup on unmount
+  useEffect(() => {
+    if (!isFetchingBucket) return;
+    const interval = setInterval(() => {
+      setSyncStatus(prev => {
+        if (prev.includes('Connecting')) return 'Scanning monthly review report files...';
+        if (prev.includes('Scanning')) return 'Downloading & parsing historical CSV reports...';
+        if (prev.includes('Downloading')) return 'Running auto-translation & deduplicating...';
+        return 'Finalizing historical review sync...';
+      });
+    }, 2200);
+
+    return () => clearInterval(interval);
+  }, [isFetchingBucket]);
 
   // Fetch live reviews from Google Play Developer API
   const handleFetchLiveReviews = useCallback(async () => {
@@ -117,15 +130,6 @@ export function usePlayStoreActions({
     setSyncStatus('Connecting to Google Cloud Storage bucket...');
     showToast('Syncing all historical review CSVs from Google Cloud Storage...');
 
-    const interval = setInterval(() => {
-      setSyncStatus(prev => {
-        if (prev.includes('Connecting')) return 'Scanning monthly review report files...';
-        if (prev.includes('Scanning')) return 'Downloading & parsing historical CSV reports...';
-        if (prev.includes('Downloading')) return 'Running auto-translation & deduplicating...';
-        return 'Finalizing historical review sync...';
-      });
-    }, 2200);
-
     try {
       const res = await fetch('/api/fetch-bucket-reviews', {
         method: 'POST',
@@ -137,7 +141,6 @@ export function usePlayStoreActions({
         })
       });
 
-      clearInterval(interval);
       if (!res.ok) {
         const errData = await res.json().catch(() => ({ error: 'Failed to sync from bucket' }));
         if (errData.isCredentialError || errData.isBucketError) {
@@ -166,7 +169,6 @@ export function usePlayStoreActions({
         showToast('No review CSV reports found in Cloud Storage bucket.');
       }
     } catch {
-      clearInterval(interval);
       showToast('Error connecting to Cloud Storage API');
     } finally {
       setIsFetchingBucket(false);

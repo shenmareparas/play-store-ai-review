@@ -79,10 +79,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   const [serviceAccountInput, setServiceAccountInput] = useState(config.serviceAccountJson || '');
   const [storageBucketInput, setStorageBucketInput] = useState(config.storageBucketUri || '');
   const [customPromptInput, setCustomPromptInput] = useState(config.customSystemPrompt || '');
+
+  // Synchronize internal inputs if config prop is updated externally
+  React.useEffect(() => {
+    setApiKeyInput(config.geminiApiKey || '');
+    setModelInput(config.geminiModel || '');
+    setPackageNameInput(config.packageName || '');
+    setServiceAccountInput(config.serviceAccountJson || '');
+    setStorageBucketInput(config.storageBucketUri || '');
+    // react-doctor-disable-next-line react-doctor/no-derived-state
+    setCustomPromptInput(config.customSystemPrompt || '');
+  }, [config]);
   
   const [showApiKey, setShowApiKey] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
-  const [insertedNotice, setInsertedNotice] = useState<string | null>(null);
 
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [fetchedModels, setFetchedModels] = useState<{ name: string; displayName: string }[]>([]);
@@ -91,33 +101,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   const [isDetectingApps, setIsDetectingApps] = useState(false);
   const [detectedApps, setDetectedApps] = useState<{ packageName: string; title?: string }[]>([]);
   const [detectStatus, setDetectStatus] = useState<string | null>(null);
-
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const handleInsertPlaceholder = (placeholderTag: string) => {
-    const textarea = textareaRef.current;
-    if (!textarea) {
-      setCustomPromptInput(prev => (prev ? `${prev} ${placeholderTag}` : placeholderTag));
-      setInsertedNotice(`Inserted ${placeholderTag}`);
-      setTimeout(() => setInsertedNotice(null), 2200);
-      return;
-    }
-
-    const start = textarea.selectionStart ?? customPromptInput.length;
-    const end = textarea.selectionEnd ?? customPromptInput.length;
-    const text = customPromptInput;
-
-    const newText = text.substring(0, start) + placeholderTag + text.substring(end);
-    setCustomPromptInput(newText);
-
-    setTimeout(() => {
-      textarea.focus();
-      textarea.selectionStart = textarea.selectionEnd = start + placeholderTag.length;
-    }, 0);
-
-    setInsertedNotice(`Inserted ${placeholderTag} into system prompt!`);
-    setTimeout(() => setInsertedNotice(null), 2200);
-  };
 
   const handleFetchModels = async () => {
     if (!apiKeyInput.trim()) {

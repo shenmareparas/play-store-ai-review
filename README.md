@@ -94,12 +94,13 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 
 ### Scripts
 
-| Command         | Description            |
-| --------------- | ---------------------- |
-| `bun dev`       | Development server     |
-| `bun run build` | Production build       |
-| `bun start`     | Serve production build |
-| `bun run lint`  | ESLint                 |
+| Command                       | Description                                    |
+| ----------------------------- | ---------------------------------------------- |
+| `bun dev`                     | Development server                             |
+| `bun run build`               | Production build                               |
+| `bun start`                   | Serve production build                         |
+| `bun run lint`                | ESLint                                         |
+| `bunx react-doctor@latest .`  | React codebase health & architecture scan      |
 
 ---
 

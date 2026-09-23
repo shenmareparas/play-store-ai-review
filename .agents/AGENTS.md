@@ -101,7 +101,13 @@ Use this file as the source of truth for coding conventions and product constrai
     - Prefer extending existing `Review`, `DeviceMetadata`, `ReleasePatchNote`, `PlayStoreConfig` rather than inventing parallel shapes.
     - Review status: `'PENDING' | 'APPROVED' | 'REPLIED' | 'DISMISSED'`.
     - `replyTone`: `'Professional' | 'Empathetic & Friendly' | 'Concise & Direct' | 'Technical Support'`.
-    - `isMockMode` exists on config but is not a live mock data path — do not reintroduce mock seed data.
+16. **Code Health, Accessibility & React Doctor**
+    - Local agent skill lives in [`.agents/skills/react-doctor/`](file:///Users/parasshenmare/Developer/other_projects/play-store-ai-review/.agents/skills/react-doctor).
+    - Run `bunx react-doctor@latest . --verbose` or check score with `bunx react-doctor@latest . --score`.
+    - Always ensure `useEffect` subscriptions or timers include cleanup functions (e.g. `return () => clearInterval(id)`).
+    - Always pair `<label>` elements with input controls via `htmlFor` / matching `id`.
+    - Avoid `transition-all` on repeatedly rendered elements; specify concrete animated properties (`transition-colors`, `transition-transform`).
+    - Use `useSyncExternalStore` for client-only / hydration-sensitive mount flags instead of setting state in mount-only `useEffect`.
 
 ## File ownership map
 

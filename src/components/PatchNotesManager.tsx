@@ -88,7 +88,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {patchNotes.length > 0 ? (
           patchNotes.map((note) => (
-          <Card key={note.id} className="transition-all hover:border-border/80">
+          <Card key={note.id} className="transition-colors hover:border-border/80">
             <CardHeader className="p-5 pb-3">
               <div className="flex items-start justify-between">
                 <div>
@@ -126,7 +126,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">Highlights</span>
                   <ul className="list-disc list-inside text-xs text-foreground space-y-0.5 font-normal">
                     {note.highlights.map((h, idx) => (
-                      <li key={idx}>{h}</li>
+                      <li key={`${note.id}-hl-${idx}`}>{h}</li>
                     ))}
                   </ul>
                 </div>
@@ -137,7 +137,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">Bug Fixes</span>
                   <ul className="list-disc list-inside text-xs text-foreground space-y-0.5 font-normal">
                     {note.bugFixes.map((b, idx) => (
-                      <li key={idx}>{b}</li>
+                      <li key={`${note.id}-bf-${idx}`}>{b}</li>
                     ))}
                   </ul>
                 </div>
@@ -164,8 +164,9 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
             <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-muted-foreground block mb-1 font-medium">Version Name</label>
+                  <label htmlFor="patch-version-name" className="text-muted-foreground block mb-1 font-medium">Version Name</label>
                   <Input
+                    id="patch-version-name"
                     type="text"
                     required
                     value={versionName}
@@ -174,8 +175,9 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-muted-foreground block mb-1 font-medium">Version Code</label>
+                  <label htmlFor="patch-version-code" className="text-muted-foreground block mb-1 font-medium">Version Code</label>
                   <Input
+                    id="patch-version-code"
                     type="number"
                     required
                     value={versionCode}
@@ -185,8 +187,9 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
               </div>
 
               <div>
-                <label className="text-muted-foreground block mb-1 font-medium">Patch Title</label>
+                <label htmlFor="patch-title" className="text-muted-foreground block mb-1 font-medium">Patch Title</label>
                 <Input
+                  id="patch-title"
                   type="text"
                   required
                   value={title}
@@ -196,8 +199,9 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
               </div>
 
               <div>
-                <label className="text-muted-foreground block mb-1 font-medium">Highlights (1 per line)</label>
+                <label htmlFor="patch-highlights" className="text-muted-foreground block mb-1 font-medium">Highlights (1 per line)</label>
                 <Textarea
+                  id="patch-highlights"
                   rows={2}
                   value={highlights}
                   onChange={(e) => setHighlights(e.target.value)}
@@ -206,8 +210,9 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
               </div>
 
               <div>
-                <label className="text-muted-foreground block mb-1 font-medium">Bug Fixes (1 per line)</label>
+                <label htmlFor="patch-bug-fixes" className="text-muted-foreground block mb-1 font-medium">Bug Fixes (1 per line)</label>
                 <Textarea
+                  id="patch-bug-fixes"
                   rows={3}
                   value={bugFixes}
                   onChange={(e) => setBugFixes(e.target.value)}

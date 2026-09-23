@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { Sparkles } from 'lucide-react';
 
 import { Review, ReleasePatchNote, PlayStoreConfig, PLAYSTORE_STORAGE_KEYS } from '@/types/playstore';
@@ -14,16 +14,17 @@ import { ReviewFeed } from '@/components/ReviewFeed';
 import { deduplicateReviews } from '@/lib/reviewDedupe';
 import { usePlayStoreActions } from '@/hooks/usePlayStoreActions';
 
+const emptySubscribe = () => () => {};
+
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'reviews' | 'patchnotes' | 'settings'>('reviews');
   
   // State management with localStorage persistence
   const [reviews, setReviews] = useState<Review[]>([]);
   const [patchNotes, setPatchNotes] = useState<ReleasePatchNote[]>([]);
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   useEffect(() => {
-    setIsMounted(true);
     if (typeof window !== 'undefined') {
       const savedPatch = localStorage.getItem(PLAYSTORE_STORAGE_KEYS.PATCHNOTES) || localStorage.getItem(PLAYSTORE_STORAGE_KEYS.LEGACY_PATCHNOTES);
       if (savedPatch) {

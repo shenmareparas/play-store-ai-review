@@ -145,7 +145,7 @@ export const ReviewsHeaderControls: React.FC<ReviewsHeaderControlsProps> = ({
             </Badge>
           </div>
           <div className="w-full bg-sky-950/60 rounded-full h-2 overflow-hidden border border-sky-500/20">
-            <div className="bg-gradient-to-r from-sky-500 via-blue-400 to-indigo-500 h-full rounded-full animate-pulse w-full transition-all duration-500" />
+            <div className="bg-gradient-to-r from-sky-500 via-blue-400 to-indigo-500 h-full rounded-full animate-pulse w-full transition-transform duration-500" />
           </div>
         </div>
       )}
