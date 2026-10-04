@@ -15,12 +15,14 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 - **Historical review import (two paths)**
   - **Import CSV** — upload monthly/annual Play Console review reports (preserves official Review IDs).
   - **Sync Cloud Storage** — one-click pull of all `gs://pubsite_prod_rev_.../reviews/` CSV reports via `@google-cloud/storage`.
-- **Zero-cost review translation**
+- **Zero-cost multi-tier review translation**
   - Prefers Play Console free auto-translations (`userComment.originalText` vs `userComment.text`).
-  - Falls back to free Google Translate (`client=gtx`) for non-English / non-ASCII text.
+  - Robust multi-tier fallback service (`translateService.ts`) with dictionary, web, app endpoints and sanitized MyMemory fallback.
+  - Automatically translates non-English review text and non-English AI responses without requiring third-party API keys.
   - Human-readable language badges via `languageUtils.ts`.
-- **Author name sanitization**
+- **Author name sanitization & generic greeting guardrails**
   - Excludes language column matching during CSV parse; sanitizes 2-5 letter language codes (`en`, `es`, `hi`, `fr`, `de`, `pt-BR`) to `'Google Play User'`.
+  - Replies generated for generic users (`'Google Play User'` or unknown) greet generally (`Hi,`, `Hello,`) and **never** address or output the literal phrase `'Google Play User'`.
 - **Device & version context**
   - Device manufacturer/model, Android SDK, app version name/code, language, optional RAM.
 - **Live release patch notes**
@@ -40,9 +42,13 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
   - Prompt length instruction ($< 320$ chars) & server-side auto-trimming under 340 chars.
   - Server-side `/api/push-reply` length validation ($\le 350$ chars).
   - Live character counter pill (`X / 350 characters`) in `ReviewCard.tsx` with red warning badge and disabled push button if $> 350$ chars.
-- **Dynamic Gemini Model Discovery**
+- **Dynamic Gemini Model Discovery & Smart Fallback Engine**
   - Settings → **Fetch Available Models** (`/api/list-models`).
   - Dynamic live model resolution order: request payload $\rightarrow$ `GEMINI_MODEL` $\rightarrow$ live API model discovery (`ai.models.list()`) $\rightarrow$ fallback.
+  - Automatic fallback to local Smart Rule Engine when Gemini API encounters errors or limits, with detailed reason extraction.
+- **Persistent Notifications & Live Quota Countdown (`QuotaToast`)**
+  - Toast notifications remain on screen until manually dismissed with the `✕` close button.
+  - When Gemini free tier quota (429 / Resource Exhausted) is hit, displays a live second-by-second countdown timer (`🕒 Retry in Xh Ym Zs`), fallback engine status, and direct rate-limit documentation links.
 - **Direct push to Play Console**
   - One-click `androidpublisher.reviews.reply` after approving a draft.
 - **Local persistence**

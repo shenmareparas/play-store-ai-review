@@ -1,4 +1,5 @@
 import { Review } from '@/types/playstore';
+import { translateToEnglishFree } from '@/lib/translateService';
 
 /**
  * Parses Google Play Console official Review CSV reports.
@@ -39,12 +40,27 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
     idx !== versionIdx && 
     idx !== deviceIdx && 
     idx !== langIdx &&
+    idx !== textIdx &&
+    idx !== ratingIdx &&
+    idx !== dateIdx &&
+    idx !== devReplyTextIdx &&
+    idx !== devReplyDateIdx &&
     !h.includes('package') && 
     !h.includes('version') && 
     !h.includes('device') && 
     !h.includes('language') &&
     !h.includes('date') &&
-    (h.includes('reviewer name') || h.includes('author name') || h.includes('user name') || h === 'author' || h === 'reviewer' || h === 'user' || h === 'name')
+    !h.includes('reply') &&
+    (
+      h.includes('reviewer name') || 
+      h.includes('author name') || 
+      h.includes('user name') || 
+      h.includes('reviewer') || 
+      h.includes('author') || 
+      h.includes('user') || 
+      h.includes('username') ||
+      h === 'name'
+    )
   );
 
   const rawParsedItems: any[] = [];
@@ -138,20 +154,15 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
       if (item.reviewText && (isNonEnglishLang || hasNonAsciiScript)) {
         originalLanguage = item.deviceLanguage;
         try {
-          const freeTransRes = await fetch(
-            `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(item.reviewText)}`
-          );
-          if (freeTransRes.ok) {
-            const freeData = await freeTransRes.json();
-            if (freeData && freeData[0] && Array.isArray(freeData[0])) {
-              const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
-              if (transResult && transResult.toLowerCase() !== item.reviewText.toLowerCase()) {
-                translatedText = transResult;
-              }
+          const transResult = await translateToEnglishFree(item.reviewText, item.deviceLanguage);
+          if (transResult) {
+            translatedText = transResult.translatedText;
+            if (transResult.detectedLanguage) {
+              originalLanguage = transResult.detectedLanguage;
             }
           }
         } catch (err) {
-          console.warn('Free Google Translate endpoint error for CSV review:', err);
+          console.warn('Free translation error for CSV review:', err);
         }
       }
 

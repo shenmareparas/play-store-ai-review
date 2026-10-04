@@ -27,6 +27,7 @@ export interface Review {
     model: string;
     confidenceScore?: number;
     detectedSentiment?: 'positive' | 'negative' | 'neutral' | 'bug_report';
+    fallbackReason?: string;
   };
   pushedReply?: {
     text: string;

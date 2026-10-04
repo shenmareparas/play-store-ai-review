@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { google } from 'googleapis';
+import { translateToEnglishFree } from '@/lib/translateService';
 
 interface FetchReviewsRequest {
   packageName: string;
@@ -118,26 +119,16 @@ export async function POST(req: Request) {
 
           if (reviewText && (isNonEnglishLang || hasNonAsciiScript)) {
             originalLanguage = reviewerLanguage;
-            
-            // Use free Google Translate endpoint (Zero cost, no API keys)
             try {
-              const freeTransRes = await fetch(
-                `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(reviewText)}`
-              );
-              if (freeTransRes.ok) {
-                const freeData = await freeTransRes.json();
-                if (freeData && freeData[0] && Array.isArray(freeData[0])) {
-                  const transResult = freeData[0].map((part: any) => part[0]).join('').trim();
-                  if (transResult && transResult.toLowerCase() !== reviewText.toLowerCase()) {
-                    translatedText = transResult;
-                    if (freeData[2] && typeof freeData[2] === 'string') {
-                      originalLanguage = freeData[2];
-                    }
-                  }
+              const transResult = await translateToEnglishFree(reviewText, reviewerLanguage);
+              if (transResult) {
+                translatedText = transResult.translatedText;
+                if (transResult.detectedLanguage) {
+                  originalLanguage = transResult.detectedLanguage;
                 }
               }
             } catch (freeErr) {
-              console.warn('Free Google Translate endpoint error:', freeErr);
+              console.warn('Free translation error in live reviews:', freeErr);
             }
           }
         }

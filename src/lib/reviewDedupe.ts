@@ -37,6 +37,8 @@ export const deduplicateReviews = (existingReviews: Review[], incomingReviews: R
       map.set(targetId, {
         ...r,
         id: targetId,
+        translatedText: r.translatedText || existing.translatedText,
+        originalLanguage: r.originalLanguage || existing.originalLanguage,
         aiReply: existing.aiReply || r.aiReply,
         pushedReply: existing.pushedReply || r.pushedReply,
         status: existing.pushedReply || existing.status === 'REPLIED' ? 'REPLIED' : r.status

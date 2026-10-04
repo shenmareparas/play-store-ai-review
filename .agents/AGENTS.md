@@ -52,6 +52,7 @@ Use this file as the source of truth for coding conventions and product constrai
    - Supports 12 dynamic variables: `{{authorName}}`, `{{rating}}`, `{{reviewText}}`, `{{replyTone}}`, `{{deviceName}}`, `{{deviceLanguage}}`, `{{appVersionName}}`, `{{appVersionCode}}`, `{{latestAppVersionName}}`, `{{latestAppVersionCode}}`, `{{androidVersion}}`, `{{activePatchNotesText}}`.
    - Interactive Click-to-Insert Placeholders in Settings tab inserts variables at cursor position.
    - Omit specific device models, OS versions, or build numbers in the generated reply body text.
+   - **Generic Author Name Handling**: If `{{authorName}}` is `'Google Play User'`, empty, or generic, greet generally (e.g. `Hi,`, `Hello,`, or `Thank you for your feedback,`) and **never** address or output the literal string `'Google Play User'` in replies. Post-processing cleans accidental LLM greetings.
    - **Outdated App Version Bug/Lag Auto-Update Logic**: If a reviewer reports bugs/lags/performance issues on an outdated app version, explicitly instruct them to update their app on Google Play.
 
 7. **Targeted Per-Review Custom Instructions ("Instruct AI")**
@@ -65,43 +66,49 @@ Use this file as the source of truth for coding conventions and product constrai
    - `/api/push-reply` validates reply text length $\le 350$ chars before calling Google Play API.
    - Live character counter pill (`X / 350 characters`) in `ReviewCard.tsx` with red warning pill and disabled push button if $> 350$ chars.
 
-9. **Dynamic Gemini Model Discovery & Resolution**
+9. **Dynamic Gemini Model Discovery & Resolution & Fallback Engine**
    - Dynamic model discovery via `/api/list-models` (`ai.models.list()`).
    - Priority order: request body (`config.geminiModel`) $\rightarrow$ `process.env.GEMINI_MODEL` $\rightarrow$ live API model discovery $\rightarrow$ fallback. No hardcoded model strings.
+   - When Gemini fails (e.g. quota limit, unavailable, missing key), returns fallback reason and invokes local Smart Rule Engine.
 
-10. **Push to Play**
+10. **Toast Notifications & Live Quota Countdown (`QuotaToast.tsx`)**
+    - Notification toasts are persistent and **only dismiss when the user clicks the `✕` close button** (no automatic dismiss timer).
+    - Quota/rate-limit errors (429 / Resource Exhausted) display a structured card with live second-by-second countdown timer (`Retry in Xh Ym Zs`), rate-limit docs links, and fallback engine status.
+
+11. **Push to Play**
     - Only via `/api/push-reply` → `androidpublisher.reviews.reply`.
     - Requires real Play **Review ID**; never claim success without API success.
     - On success, set `status: 'REPLIED'` and populate `pushedReply`.
 
-11. **Patch notes**
+12. **Patch notes**
     - Live fetch from production/beta/alpha/internal tracks + optional review-derived historical stubs.
     - Persist with reviews/config in `localStorage`.
     - AI generation must receive the current `patchNotes` array.
 
-12. **localStorage keys** (versioned via `PLAYSTORE_STORAGE_KEYS` in `playstore.ts`)
+13. **localStorage keys** (versioned via `PLAYSTORE_STORAGE_KEYS` in `playstore.ts`)
     - `playstore_ai_config_v1`
     - `playstore_ai_reviews_v1`
     - `playstore_ai_patchnotes_v1`
 
-13. **UI / framework conventions**
+14. **UI / framework conventions**
     - Date formatting: always pass explicit locale and timezone (e.g. `'en-US'` with `timeZone: 'UTC'`) to avoid SSR/client hydration mismatches.
     - Base UI triggers: use `render={<Component />}` (not `asChild`) on `DialogTrigger`, `SelectTrigger`, `DropdownMenuTrigger`, etc.
     - Keep `suppressHydrationWarning` on `<html>` and `<body>` in `layout.tsx`.
     - Filter bar glass style: `bg-card/70 backdrop-blur-md`; show “Showing X of Y reviews”.
     - In `ReviewCard`, **live developer reply** block sits **above** the AI generator.
 
-14. **Filters & batch actions**
+15. **Filters & batch actions**
     - Search: author, review text, device name.
     - Sort: `NEWEST` | `OLDEST` | `RATING_LOW` | `RATING_HIGH`.
     - Filters: rating, status (`PENDING` / `REPLIED`), dynamic app version list.
     - Batch Reply: generate for reviews with no `aiReply` and status ≠ `REPLIED`.
 
-15. **Types** (`src/types/playstore.ts`)
+16. **Types** (`src/types/playstore.ts`)
     - Prefer extending existing `Review`, `DeviceMetadata`, `ReleasePatchNote`, `PlayStoreConfig` rather than inventing parallel shapes.
     - Review status: `'PENDING' | 'APPROVED' | 'REPLIED' | 'DISMISSED'`.
     - `replyTone`: `'Professional' | 'Empathetic & Friendly' | 'Concise & Direct' | 'Technical Support'`.
-16. **Code Health, Accessibility & React Doctor**
+
+17. **Code Health, Accessibility & React Doctor**
     - Local agent skill lives in [`.agents/skills/react-doctor/`](file:///Users/parasshenmare/Developer/other_projects/play-store-ai-review/.agents/skills/react-doctor).
     - Run `bunx react-doctor@latest . --verbose` or check score with `bunx react-doctor@latest . --score`.
     - Always ensure `useEffect` subscriptions or timers include cleanup functions (e.g. `return () => clearInterval(id)`).
@@ -113,7 +120,7 @@ Use this file as the source of truth for coding conventions and product constrai
 
 | Area | Primary files |
 |------|----------------|
-| Dashboard UI & Routing | `src/app/page.tsx`, `src/components/NavigationHeader.tsx` |
+| Dashboard UI & Routing | `src/app/page.tsx`, `src/components/NavigationHeader.tsx`, `src/components/QuotaToast.tsx` |
 | Review feed & Filter controls | `src/components/ReviewFeed.tsx`, `src/components/ReviewFilterBar.tsx`, `src/components/ReviewsHeaderControls.tsx` |
 | Review UI & subcomponents | `src/components/ReviewCard.tsx`, `src/components/InstructAiPanel.tsx`, `src/components/PushedReplyBox.tsx` |
 | Settings UI & subcomponents | `src/components/SettingsTab.tsx`, `src/components/SystemPromptSettingsCard.tsx` |
@@ -121,7 +128,7 @@ Use this file as the source of truth for coding conventions and product constrai
 | Patch notes UI | `src/components/PatchNotesManager.tsx` |
 | Metadata chips | `src/components/MetadataCard.tsx` |
 | CSV parsing & author sanitization | `src/lib/csvParser.ts` |
-| Language labels | `src/lib/languageUtils.ts` |
+| Language labels & Free translation | `src/lib/languageUtils.ts`, `src/lib/translateService.ts` |
 | Shared types & Storage keys | `src/types/playstore.ts` |
 | API surface | `src/app/api/*/route.ts` |
 

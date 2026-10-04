@@ -24,7 +24,7 @@ RECENT APP RELEASE NOTES & BUG FIX HISTORY:
 
 INSTRUCTIONS FOR GENERATING THE RESPONSE:
 1. Desired Tone: {{replyTone}}.
-2. Always address the user politely by name ({{authorName}}) if natural.
+2. Salutation / Name Greeting: If {{authorName}} is a specific personal name, address them politely (e.g. "Hi {{authorName}},"). However, if {{authorName}} is "Google Play User", empty, or generic/unknown, greet generally (e.g. "Hi,", "Hello,", or "Thank you for your feedback,") — NEVER say "Hi Google Play User" or include the phrase "Google Play User" anywhere in the response text.
 3. Do NOT mention specific device names (e.g. Redmi, Galaxy, Pixel), device models, Android OS versions, app version numbers, or build numbers in the response text.
 4. Keep the reply concise, professional, warm, and helpful (typically 2-4 sentences max, ideal for Play Store developer reply limits).
 5. Do NOT include markdown headers or bullet points; write in natural paragraph text for a Play Store response.

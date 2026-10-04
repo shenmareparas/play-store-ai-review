@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useCallback, useSyncExternalStore } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, AlertTriangle, X, ExternalLink, Clock } from 'lucide-react';
 
 import { Review, ReleasePatchNote, PlayStoreConfig, PLAYSTORE_STORAGE_KEYS } from '@/types/playstore';
 import { PatchNotesManager } from '@/components/PatchNotesManager';
@@ -13,6 +13,7 @@ import { ReviewFeed } from '@/components/ReviewFeed';
 
 import { deduplicateReviews } from '@/lib/reviewDedupe';
 import { usePlayStoreActions } from '@/hooks/usePlayStoreActions';
+import { QuotaToast } from '@/components/QuotaToast';
 
 const emptySubscribe = () => () => {};
 
@@ -108,16 +109,25 @@ export default function Home() {
   const [versionFilter, setVersionFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'NEWEST' | 'OLDEST' | 'RATING_LOW' | 'RATING_HIGH'>('NEWEST');
 
-  // Notification toast state
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Notification toast state (only dismisses when clicking X)
+  const [toast, setToast] = useState<{
+    message: string;
+    type?: 'info' | 'warning' | 'error';
+  } | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+  const showToast = useCallback((msg: string, type: 'info' | 'warning' | 'error' = 'info') => {
+    setToast({ message: msg, type });
+  }, []);
 
   // Update a review reply in local state
-  const handleUpdateReply = useCallback((reviewId: string, replyText: string, status: Review['status'] = 'PENDING', modelName?: string, translatedReplyText?: string) => {
+  const handleUpdateReply = useCallback((
+    reviewId: string,
+    replyText: string,
+    status: Review['status'] = 'PENDING',
+    modelName?: string,
+    translatedReplyText?: string,
+    fallbackReason?: string
+  ) => {
     updateAndSaveReviews(prev =>
       prev.map(r => {
         if (r.id === reviewId) {
@@ -128,7 +138,8 @@ export default function Home() {
               text: replyText,
               translatedText: translatedReplyText || r.aiReply?.translatedText,
               generatedAt: new Date().toISOString(),
-              model: modelName || config.geminiModel || (config.geminiApiKey ? 'Gemini AI' : 'smart-fallback-engine')
+              model: modelName || config.geminiModel || (config.geminiApiKey ? 'Gemini AI' : 'smart-fallback-engine'),
+              fallbackReason: fallbackReason !== undefined ? fallbackReason : r.aiReply?.fallbackReason
             }
           };
         }
@@ -228,13 +239,8 @@ export default function Home() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground font-sans pb-16">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-popover border border-border text-popover-foreground px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-xs">
-          <Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Toast Notification with Live Countdown */}
+      <QuotaToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Navigation Header */}
       <NavigationHeader
@@ -291,6 +297,7 @@ export default function Home() {
               customSystemPrompt={config.customSystemPrompt}
               onUpdateReply={handleUpdateReply}
               onPushReply={handlePushReply}
+              onShowToast={showToast}
             />
           </div>
         )}

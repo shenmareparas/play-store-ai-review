@@ -12,7 +12,8 @@ import {
   Languages,
   Clock,
   UserCheck,
-  Wand2
+  Wand2,
+  AlertTriangle
 } from 'lucide-react';
 import { Review, ReleasePatchNote } from '@/types/playstore';
 import { MetadataCard } from './MetadataCard';
@@ -32,8 +33,9 @@ interface ReviewCardProps {
   model?: string;
   replyTone?: string;
   customSystemPrompt?: string;
-  onUpdateReply: (reviewId: string, replyText: string, status?: Review['status'], modelUsed?: string, translatedText?: string) => void;
+  onUpdateReply: (reviewId: string, replyText: string, status?: Review['status'], modelUsed?: string, translatedText?: string, fallbackReason?: string) => void;
   onPushReply: (reviewId: string, replyText: string) => Promise<void>;
+  onShowToast?: (msg: string, type?: 'info' | 'warning' | 'error', persistent?: boolean) => void;
 }
 
 export const ReviewCard: React.FC<ReviewCardProps> = ({
@@ -44,7 +46,8 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   replyTone = 'Empathetic & Friendly',
   customSystemPrompt,
   onUpdateReply,
-  onPushReply
+  onPushReply,
+  onShowToast
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [draftReply, setDraftReply] = useState(review.aiReply?.text || review.pushedReply?.text || '');
@@ -78,18 +81,28 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
       if (!res.ok) {
         const errData = await res.json().catch(() => ({ error: 'Failed to generate reply.' }));
         console.error('Failed to generate reply:', errData.error);
+        if (onShowToast) {
+          onShowToast(`Failed to generate reply: ${errData.error}`, 'error', true);
+        }
         return;
       }
 
       const data = await res.json();
       if (data.success && data.replyText) {
         setDraftReply(data.replyText);
-        onUpdateReply(review.id, data.replyText, 'PENDING', data.model || model, data.translatedReplyText);
+        onUpdateReply(review.id, data.replyText, 'PENDING', data.model || model, data.translatedReplyText, data.fallbackReason);
         setIsEditing(false);
         setShowInstructionInput(false);
+
+        if (data.fallbackReason && onShowToast) {
+          onShowToast(`Fallback Engine Used: ${data.fallbackReason}`, 'warning', true);
+        }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to generate reply:', err);
+      if (onShowToast) {
+        onShowToast(`Failed to generate reply: ${err?.message || err}`, 'error', true);
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -287,11 +300,13 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                 </div>
               )}
 
-              {review.aiReply?.translatedText && (
+              {review.aiReply?.translatedText && 
+               review.aiReply.translatedText.toLowerCase() !== review.aiReply.text.toLowerCase() &&
+               !review.aiReply.translatedText.includes('INVALID SOURCE LANGUAGE') && (
                 <div className="bg-sky-500/10 border border-sky-500/20 rounded-xl p-3 text-xs flex flex-col gap-1 shadow-xs">
                   <div className="flex items-center gap-1.5 font-semibold text-sky-400">
                     <Languages className="w-3.5 h-3.5" />
-                    <span>English Translation of Reply (Google Translate):</span>
+                    <span>English Translation of Reply:</span>
                   </div>
                   <p className="text-foreground/90 leading-relaxed font-normal italic">
                     "{review.aiReply.translatedText}"

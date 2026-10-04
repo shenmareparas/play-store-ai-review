@@ -12,8 +12,9 @@ interface ReviewFeedProps {
   model?: string;
   replyTone?: any;
   customSystemPrompt?: string;
-  onUpdateReply: (reviewId: string, replyText: string, status?: Review['status'], modelName?: string, translatedReplyText?: string) => void;
+  onUpdateReply: (reviewId: string, replyText: string, status?: Review['status'], modelName?: string, translatedReplyText?: string, fallbackReason?: string) => void;
   onPushReply: (reviewId: string, replyText: string) => Promise<void>;
+  onShowToast?: (msg: string, type?: 'info' | 'warning' | 'error', persistent?: boolean) => void;
 }
 
 export const ReviewFeed: React.FC<ReviewFeedProps> = ({
@@ -24,7 +25,8 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
   replyTone,
   customSystemPrompt,
   onUpdateReply,
-  onPushReply
+  onPushReply,
+  onShowToast
 }) => {
   return (
     <div className="space-y-4">
@@ -40,6 +42,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
             customSystemPrompt={customSystemPrompt}
             onUpdateReply={onUpdateReply}
             onPushReply={onPushReply}
+            onShowToast={onShowToast}
           />
         ))
       ) : (

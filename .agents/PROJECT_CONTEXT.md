@@ -115,8 +115,23 @@ Defined in `src/types/playstore.ts`.
 - `/api/push-reply` validates length $\le 350$ chars before calling Google Play API.
 - Live character counter pill (`X / 350 characters`) in `ReviewCard.tsx` with red warning badge and disabled push button if $> 350$ chars.
 
-### 5. Dynamic Model Resolution
+### 5. Dynamic Model Resolution & Fallback Engine
 - `/api/generate-reply` resolves target model dynamically: Request payload (`config.geminiModel`) $\rightarrow$ `process.env.GEMINI_MODEL` $\rightarrow$ Live Google AI Studio API model discovery (`ai.models.list()`) $\rightarrow$ fallback. No hardcoded model strings.
+- When Gemini encounters errors (e.g. Quota/Rate Limits 429, 503 High Demand, invalid key), it extracts the error detail into `fallbackReason` and triggers the local Smart Rule Engine.
+- If the reviewer's author name is `'Google Play User'`, empty, or generic, greetings are generalized (`Hi,`, `Hello,`) and `'Google Play User'` is never emitted in reply text. Post-generation regex strips accidental greetings.
+
+### 6. Zero-Cost Multi-Tier Translation Service (`translateService.ts`)
+- Client-side and server-side zero-cost translation fallback chain:
+  1. Google Translate Dictionary/Extension client endpoint (`client=dict-chrome-ex`).
+  2. Free web endpoint (`client=gtx`).
+  3. Free app client endpoint (`client=at`).
+  4. Sanitized MyMemory API fallback.
+- Detects non-English review text and non-English developer responses, translating them without third-party API keys.
+
+### 7. Persistent Toast Notifications & Live Quota Countdown (`QuotaToast.tsx`)
+- Toast notifications do not auto-dismiss; they remain visible until the developer clicks the `✕` close button.
+- When a Gemini quota limit (429 / Resource Exhausted) occurs, the toast renders an active, second-by-second countdown timer (`🕒 Retry in Xh Ym Zs`) that pulses and ticks down in real time.
+- Direct links to Gemini rate limits documentation and usage monitoring dashboards are provided.
 
 ---
 
@@ -125,6 +140,7 @@ Defined in `src/types/playstore.ts`.
 | Component | Responsibility |
 |-----------|----------------|
 | `page.tsx` | Main application layout container, state coordination, and tab rendering |
+| `QuotaToast.tsx` | Toast notification renderer with live second-by-second rate-limit countdown and docs links |
 | `NavigationHeader.tsx` | Top application header bar, title badge, and tab navigation controls |
 | `ReviewFilterBar.tsx` | Filter bar: search input, rating/status/version dropdowns, sort controls, and dedupe action |
 | `ReviewsHeaderControls.tsx` | Action buttons bar: CSV upload, GCS Cloud Sync, live fetch, and batch generation |
@@ -138,6 +154,7 @@ Defined in `src/types/playstore.ts`.
 | `SystemPromptSettingsCard.tsx` | Custom AI system prompt editor & interactive click-to-insert placeholder tags |
 | `usePlayStoreActions.ts` | Custom hook managing Play Store API integration, CSV parsing, GCS sync, & batch actions |
 | `reviewDedupe.ts` | Dual-key review deduplication & author name language code sanitization helpers |
+| `translateService.ts` | Multi-tier free translation engine for reviews and generated replies |
 | `ThemeToggle` / `theme-provider` | Light / Dark / System mode switcher |
 
 ---
