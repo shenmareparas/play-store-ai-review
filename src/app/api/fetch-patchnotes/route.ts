@@ -1,103 +1,123 @@
-import { NextResponse } from 'next/server';
-import { google } from 'googleapis';
+import {
+  resolveServiceAccount,
+  parseServiceAccount,
+} from "@/server/google/service-account";
+import { NextResponse } from "next/server";
+import { createPlayClient } from "@/server/google/play-client";
 
 interface FetchPatchNotesRequest {
   packageName: string;
   serviceAccountJson?: string;
 }
 
-const KNOWN_TRACK_NAMES = ['production', 'beta', 'alpha', 'internal'] as const;
+const KNOWN_TRACK_NAMES = ["production", "beta", "alpha", "internal"] as const;
 
 export async function POST(req: Request) {
   try {
     const body: FetchPatchNotesRequest = await req.json();
     const { packageName, serviceAccountJson } = body;
 
-    const credsJson = serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const serviceAccount = resolveServiceAccount(serviceAccountJson);
 
     if (!packageName) {
       return NextResponse.json(
-        { success: false, error: 'Package name (Application ID) is required.' },
-        { status: 400 }
+        { success: false, error: "Package name (Application ID) is required." },
+        { status: 400 },
       );
     }
 
-    if (!credsJson) {
+    if (!serviceAccount) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Google Play Service Account JSON is missing. Please configure credentials in Settings.',
-          isCredentialError: true
+          error:
+            "Google Play Service Account JSON is missing. Please configure credentials in Settings.",
+          isCredentialError: true,
         },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     let credentials;
     try {
-      credentials = typeof credsJson === 'string' ? JSON.parse(credsJson) : credsJson;
+      credentials = parseServiceAccount(serviceAccount);
     } catch {
       return NextResponse.json(
-        { success: false, error: 'Invalid Service Account JSON format.' },
-        { status: 400 }
+        { success: false, error: "Invalid Service Account JSON format." },
+        { status: 400 },
       );
     }
 
     // Authenticate with Google Play Developer API
-    const auth = new google.auth.GoogleAuth({
-      credentials,
-      scopes: ['https://www.googleapis.com/auth/androidpublisher'],
-    });
-
-    const androidpublisher = google.androidpublisher({
-      version: 'v3',
-      auth,
-    });
+    const playClient = createPlayClient(credentials);
 
     // Fetch edits & production track release notes (recent whatsnew / changelog)
-    const editRes = await androidpublisher.edits.insert({ packageName });
+    const editRes = await playClient.edits.insert({ packageName });
     const editId = editRes.data.id;
 
     if (!editId) {
       return NextResponse.json(
-        { success: false, error: 'Failed to create Play Console edit session.' },
-        { status: 500 }
+        {
+          success: false,
+          error: "Failed to create Play Console edit session.",
+        },
+        { status: 500 },
       );
     }
 
-    const patchNotesList: any[] = [];
+    const patchNotesList: import("@/types/play-store").ReleasePatchNote[] = [];
     const processedVersions = new Set<string>();
 
     const trackResponses = await Promise.allSettled(
-      KNOWN_TRACK_NAMES.map(trackName =>
-        androidpublisher.edits.tracks.get({
-          packageName,
-          editId,
-          track: trackName
-        }).then(res => ({ trackName, trackRes: res }))
-      )
+      KNOWN_TRACK_NAMES.map((trackName) =>
+        playClient.edits.tracks
+          .get({
+            packageName,
+            editId,
+            track: trackName,
+          })
+          .then((res) => ({ trackName, trackRes: res })),
+      ),
     );
 
     for (const result of trackResponses) {
-      if (result.status !== 'fulfilled') continue;
+      if (result.status !== "fulfilled") continue;
       const { trackName, trackRes } = result.value;
 
       const releases = trackRes.data.releases || [];
-      releases.forEach((rel: any) => {
+      releases.forEach((rel) => {
         const releaseNotes = rel.releaseNotes || [];
-        const englishNote = releaseNotes.find((n: any) => n.language?.toLowerCase() === 'en-us' || n.language?.toLowerCase() === 'en') || releaseNotes[0];
-        
-        const noteText = englishNote?.text?.trim() || '';
-        const versionCode = rel.versionCodes?.[0] ? Number(rel.versionCodes[0]) : 1;
-        
+        const englishNote =
+          releaseNotes.find(
+            (n) =>
+              n.language?.toLowerCase() === "en-us" ||
+              n.language?.toLowerCase() === "en",
+          ) || releaseNotes[0];
+
+        const noteText = englishNote?.text?.trim() || "";
+        const versionCode = rel.versionCodes?.[0]
+          ? Number(rel.versionCodes[0])
+          : 1;
+
         let rawVersionName = rel.name || `${versionCode}`;
-        if (rawVersionName.startsWith('v')) rawVersionName = rawVersionName.substring(1);
+        if (rawVersionName.startsWith("v"))
+          rawVersionName = rawVersionName.substring(1);
 
         const versionName = rawVersionName;
         const key = `${versionName}-${versionCode}`;
 
-        const lines = noteText ? noteText.split('\n').map((l: string) => l.trim()).filter(Boolean) : [];
-        const bugFixes = lines.filter((l: string) => l.toLowerCase().includes('fix') || l.toLowerCase().includes('resolved') || l.toLowerCase().includes('bug'));
+        const lines = noteText
+          ? noteText
+              .split("\n")
+              .map((l: string) => l.trim())
+              .filter(Boolean)
+          : [];
+        const bugFixes = lines.filter(
+          (l: string) =>
+            l.toLowerCase().includes("fix") ||
+            l.toLowerCase().includes("resolved") ||
+            l.toLowerCase().includes("bug"),
+        );
         const bugFixesSet = new Set(bugFixes);
         const highlights = lines.filter((l: string) => !bugFixesSet.has(l));
 
@@ -108,12 +128,22 @@ export async function POST(req: Request) {
             id: `patch-${versionName}-${versionCode}`,
             versionName,
             versionCode,
-            releaseDate: new Date().toISOString().split('T')[0],
+            releaseDate: new Date().toISOString().split("T")[0],
             title: `Release v${versionName} (Build ${versionCode}) - ${trackName.toUpperCase()}`,
-            highlights: highlights.length > 0 ? highlights : [noteText || `Release build ${versionCode} (${rel.status || 'Archived'})`],
+            highlights:
+              highlights.length > 0
+                ? highlights
+                : [
+                    noteText ||
+                      `Release build ${versionCode} (${rel.status || "Archived"})`,
+                  ],
             bugFixes,
             knownIssues: [],
-            status: trackName === 'production' && (rel.status === 'completed' || rel.status === 'inProgress') ? 'CURRENT' : 'ARCHIVED'
+            status:
+              trackName === "production" &&
+              (rel.status === "completed" || rel.status === "inProgress")
+                ? "CURRENT"
+                : "ARCHIVED",
           });
         }
       });
@@ -121,24 +151,28 @@ export async function POST(req: Request) {
 
     // Clean up edit session
     try {
-      await androidpublisher.edits.delete({ packageName, editId });
+      await playClient.edits.delete({ packageName, editId });
     } catch {
       // Ignore delete errors
     }
 
     // Also inspect live reviews to ensure every historical app version code/name has a patch note
     try {
-      const reviewsListRes = await androidpublisher.reviews.list({ packageName, maxResults: 100 }).catch(() => null);
+      const reviewsListRes = await playClient.reviews
+        .list({ packageName, maxResults: 100 })
+        .catch(() => null);
       const rawRevItems = reviewsListRes?.data.reviews || [];
 
       rawRevItems.forEach((revItem) => {
         const userComment = revItem.comments?.[0]?.userComment;
         const vName = userComment?.appVersionName;
-        const vCode = userComment?.appVersionCode ? Number(userComment.appVersionCode) : undefined;
+        const vCode = userComment?.appVersionCode
+          ? Number(userComment.appVersionCode)
+          : undefined;
 
         if (vName || vCode) {
           let cleanVName = String(vName || `v${vCode}`);
-          if (cleanVName.startsWith('v')) cleanVName = cleanVName.substring(1);
+          if (cleanVName.startsWith("v")) cleanVName = cleanVName.substring(1);
 
           const versionCodeNum = vCode || 1;
           const key = `${cleanVName}-${versionCodeNum}`;
@@ -150,12 +184,14 @@ export async function POST(req: Request) {
               id: `patch-${cleanVName}-${versionCodeNum}`,
               versionName: cleanVName,
               versionCode: versionCodeNum,
-              releaseDate: new Date().toISOString().split('T')[0],
+              releaseDate: new Date().toISOString().split("T")[0],
               title: `Release v${cleanVName} (Build ${versionCodeNum})`,
-              highlights: [`Historical production release v${cleanVName} (Build ${versionCodeNum})`],
+              highlights: [
+                `Historical production release v${cleanVName} (Build ${versionCodeNum})`,
+              ],
               bugFixes: [],
               knownIssues: [],
-              status: 'ARCHIVED'
+              status: "ARCHIVED",
             });
           }
         }
@@ -172,18 +208,15 @@ export async function POST(req: Request) {
       count: patchNotesList.length,
       patchNotes: patchNotesList,
       packageName,
-      fetchedAt: new Date().toISOString()
+      fetchedAt: new Date().toISOString(),
     });
-
-  } catch (error: any) {
-    console.error('Failed to fetch live patch notes from Play Console API:', error);
+  } catch {
     return NextResponse.json(
-      { 
-        success: false, 
-        error: error?.message || 'Failed to fetch release notes from Google Play Developer API.',
-        details: error?.response?.data || undefined
+      {
+        success: false,
+        error: "Failed to fetch release notes from Google Play Developer API.",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

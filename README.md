@@ -1,82 +1,53 @@
-# Google Play Store AI Review & Direct Reply Manager
+<p align="center">
+  <img src="public/review-desk.svg" alt="Review Desk logo" width="96" height="96" />
+</p>
 
-A Next.js console for Android developer relations teams: fetch live Google Play reviews, sync full historical CSV reports from Cloud Storage, generate contextual Gemini AI developer replies with custom system prompts & per-review instructions ("Instruct AI"), and push approved responses straight back to Play Console.
+# Review Desk for Google Play
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js) ![React](https://img.shields.io/badge/React-19-sky?style=flat-square&logo=react) ![Bun](https://img.shields.io/badge/Bun-v1.3+-amber?style=flat-square&logo=bun) ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-sky?style=flat-square&logo=tailwindcss) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-Base%20UI-slate?style=flat-square) ![Gemini](https://img.shields.io/badge/Gemini_AI-Dynamic_Models-purple?style=flat-square&logo=google) ![Google Play](https://img.shields.io/badge/Google_Play_Developer_API-v3-green?style=flat-square&logo=googleplay)
+Review Desk helps Android teams collect Google Play feedback, draft replies with Gemini and review each response before publishing. Start with a CSV or connect a Play service account for live sync.
 
----
+[Architecture audit](docs/architecture.md) · [Performance audit](docs/performance.md) · [Agent guide](.agents/AGENTS.md) · [React Doctor](.agents/skills/react-doctor/SKILL.md)
 
-## Key Features
+![Review Desk inbox in dark mode](docs/screenshots/inbox-dark.png)
 
-- **Live Google Play review fetching**
-  - Official Google Play Developer API (`androidpublisher_v3`) via service account credentials.
-  - Page-token pagination (default up to 1000 reviews, hard cap 5000).
-  - Auto-fetch on load when package name + service account JSON are saved.
-- **Historical review import (two paths)**
-  - **Import CSV** — upload monthly/annual Play Console review reports (preserves official Review IDs).
-  - **Sync Cloud Storage** — one-click pull of all `gs://pubsite_prod_rev_.../reviews/` CSV reports via `@google-cloud/storage`.
-- **Zero-cost multi-tier review translation**
-  - Prefers Play Console free auto-translations (`userComment.originalText` vs `userComment.text`).
-  - Robust multi-tier fallback service (`translateService.ts`) with dictionary, web, app endpoints and sanitized MyMemory fallback.
-  - Automatically translates non-English review text and non-English AI responses without requiring third-party API keys.
-  - Human-readable language badges via `languageUtils.ts`.
-- **Author name sanitization & generic greeting guardrails**
-  - Excludes language column matching during CSV parse; sanitizes 2-5 letter language codes (`en`, `es`, `hi`, `fr`, `de`, `pt-BR`) to `'Google Play User'`.
-  - Replies generated for generic users (`'Google Play User'` or unknown) greet generally (`Hi,`, `Hello,`) and **never** address or output the literal phrase `'Google Play User'`.
-- **Device & version context**
-  - Device manufacturer/model, Android SDK, app version name/code, language, optional RAM.
-- **Live release patch notes**
-  - Fetches production / beta / alpha / internal track changelogs from Play Console.
-  - Backfills historical version stubs from recent reviews.
-  - Manual add/edit in the Patch Notes tab; persisted in `localStorage`.
-- **System Prompt Customization & Interactive Placeholders**
-  - Customize AI System Prompt in Settings UI or via `GEMINI_SYSTEM_PROMPT` in `.env.local`.
-  - 12 Dynamic Placeholders: `{{authorName}}`, `{{rating}}`, `{{reviewText}}`, `{{replyTone}}`, `{{deviceName}}`, `{{deviceLanguage}}`, `{{appVersionName}}`, `{{appVersionCode}}`, `{{latestAppVersionName}}`, `{{latestAppVersionCode}}`, `{{androidVersion}}`, `{{activePatchNotesText}}`.
-  - Interactive **Click-to-Insert** tags grid in Settings tab inserts variables at cursor position.
-- **Targeted Per-Review Instructions ("Instruct AI")**
-  - Expandable **Instruct AI** panel on each review card (`ReviewCard.tsx`).
-  - Custom instruction input + 4 one-click quick preset chips (`Ask for crash log & email support`, `Mention fix coming in next build`, `Apologize & offer promo code`, `Ask user to re-rate if issue resolved`).
-- **Outdated App Version Bug/Lag Auto-Update Advice**
-  - Detects bug/performance keywords (`buggy`, `laggy`, `bug`, `lag`, `crash`, `freeze`, `slow`, `glitch`) on outdated app versions and explicitly instructs user to update from Google Play.
-- **Google Play 350-Character Response Limit Guardrails**
-  - Prompt length instruction ($< 320$ chars) & server-side auto-trimming under 340 chars.
-  - Server-side `/api/push-reply` length validation ($\le 350$ chars).
-  - Live character counter pill (`X / 350 characters`) in `ReviewCard.tsx` with red warning badge and disabled push button if $> 350$ chars.
-- **Dynamic Gemini Model Discovery & Smart Fallback Engine**
-  - Settings → **Fetch Available Models** (`/api/list-models`).
-  - Dynamic live model resolution order: request payload $\rightarrow$ `GEMINI_MODEL` $\rightarrow$ live API model discovery (`ai.models.list()`) $\rightarrow$ fallback.
-  - Automatic fallback to local Smart Rule Engine when Gemini API encounters errors or limits, with detailed reason extraction.
-- **Persistent Notifications & Live Quota Countdown (`QuotaToast`)**
-  - Toast notifications remain on screen until manually dismissed with the `✕` close button.
-  - When Gemini free tier quota (429 / Resource Exhausted) is hit, displays a live second-by-second countdown timer (`🕒 Retry in Xh Ym Zs`), fallback engine status, and direct rate-limit documentation links.
-- **Direct push to Play Console**
-  - One-click `androidpublisher.reviews.reply` after approving a draft.
-- **Local persistence**
-  - Config, reviews, and patch notes stored in browser `localStorage` across sessions.
-- **Theme**
-  - Light / Dark / System via `next-themes`.
+## Working with reviews
 
----
+- Connect a package in Settings. Sync live reviews, upload CSV files or import Cloud Storage history. Use a trusted private deployment because the API routes can use server credentials.
+- Browse the inbox with J and K. Filter by date, language, version, stars or status. Select reviews and draft missing replies in groups of four. Only a confirmed individual reply can be published.
+- Manual edits persist in this browser. Undo restores the last draft after regeneration. Replies are limited to 350 characters. CSV placeholder IDs need a matching live review before publication.
+- Overview links to filtered queues. Analytics exports the date range as CSV and optionally sends up to 100 recent review texts to Gemini for theme analysis.
+- Compare releases and select which notes to include in AI context.
+- Browser storage is scoped by package for reviews, sync timestamps and notes. Legacy data is copied for the original package. Settings remain browser-wide. Prefer server environment variables for keys.
+
+## Checks
+
+Use `bun run check` for formatting checks, native lint, Next.js ESLint rules, type checking and unit tests. GitHub Actions runs the same checks and builds on pull requests and pushes to main. TypeScript 6 is retained because typescript-eslint currently rejects TypeScript 7.
+
+## Deployment
+
+The public product page lives at `/` and the workspace at `/console`. Set `SITE_URL` to the absolute public origin before building. Vercel deployments can also use `VERCEL_PROJECT_PRODUCTION_URL`. Without either setting, canonical and social image URLs are omitted and the sitemap has no entries.
+
+There is no built-in authentication. Keep `/console` and `/api/*` behind deployment access controls if you configure server credentials. Search indexing rules do not restrict access.
 
 ## Quick Start
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) (v1.0+) installed
+- [Bun](https://bun.sh) 1.5.0 and Node.js 24 installed
 
 ### Installation
 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/your-username/play-store-ai-review.git
+   git clone https://github.com/shenmareparas/play-store-ai-review.git
    cd play-store-ai-review
    ```
 
 2. Install dependencies:
 
    ```bash
-   bun install
+   bun install --frozen-lockfile
    ```
 
 3. (Optional) Create `.env.local` (or copy `.env.example`):
@@ -88,7 +59,7 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
    GOOGLE_PLAY_STORAGE_URI="gs://pubsite_prod_rev_XXXX/reviews/"
    ```
 
-   Credentials can also be entered entirely in the **Settings** tab (saved to `localStorage`).
+   Optional server defaults include `GEMINI_MODEL` and `GEMINI_SYSTEM_PROMPT`. Resetting the prompt in Settings restores the shared application default. Credentials entered in Settings are saved in plaintext in browser storage and can override server defaults.
 
 4. Start the dev server:
 
@@ -96,7 +67,7 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
    bun dev
    ```
 
-5. Open [http://localhost:3000](http://localhost:3000).
+5. Open [http://localhost:3000](http://localhost:3000) or go directly to [the console](http://localhost:3000/console). Sync timestamps use UTC.
 
 ### Scripts
 
@@ -105,8 +76,13 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 | `bun dev`                     | Development server                             |
 | `bun run build`               | Production build                               |
 | `bun start`                   | Serve production build                         |
-| `bun run lint`                | ESLint                                         |
-| `bunx react-doctor@latest .`  | React codebase health & architecture scan      |
+| `bun fmt` | Format source and tests |
+| `bun run fmt:check` | Verify formatting without edits |
+| `bun lint` | Native Bun lint |
+| `bun run lint:next` | ESLint with Next.js rules |
+| `bun test` | Offline unit and API validation tests |
+| `bun run check` | All checks before build |
+| `bun run doctor --scope full --no-score`  | React codebase health & architecture scan      |
 
 ---
 
@@ -130,53 +106,7 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 
 1. Play Console → **Download reports** → **Reviews**.
 2. Click **Copy Cloud Storage URI** (e.g. `gs://pubsite_prod_rev_.../reviews/`).
-3. Paste into Settings. Use **Sync Cloud Storage** on the Reviews tab to import every monthly CSV.
-
----
-
-## Project Architecture
-
-```text
-src/
-├── app/
-│   ├── api/
-│   │   ├── fetch-bucket-reviews/route.ts  # GCS historical CSV sync
-│   │   ├── fetch-patchnotes/route.ts      # Play Console track release notes
-│   │   ├── fetch-reviews/route.ts         # Live reviews + zero-cost translation
-│   │   ├── generate-reply/route.ts        # Gemini / fallback reply generator
-│   │   ├── list-apps/route.ts             # Authorized app package discovery
-│   │   ├── list-models/route.ts           # Live Gemini model list
-│   │   └── push-reply/route.ts            # Direct Play Console reply push
-│   ├── globals.css                        # Tailwind v4 + theme tokens
-│   ├── layout.tsx                         # Fonts + ThemeProvider
-│   └── page.tsx                           # Main app shell & layout coordinator
-├── components/
-│   ├── ui/                                # shadcn/ui (Base UI primitives)
-│   ├── InstructAiPanel.tsx                # Expandable per-review directions panel
-│   ├── MetadataCard.tsx                   # Device / version / language badges
-│   ├── NavigationHeader.tsx               # Top header bar & tab navigation
-│   ├── PatchNotesManager.tsx              # Release notes editor + live fetch
-│   ├── PushedReplyBox.tsx                 # Published developer reply box
-│   ├── ReviewCard.tsx                     # Review item UI & direct push
-│   ├── ReviewFeed.tsx                     # Review list renderer & empty state
-│   ├── ReviewFilterBar.tsx                # Search, filter, and sort controls
-│   ├── ReviewsHeaderControls.tsx          # CSV import, GCS sync, & live fetch buttons
-│   ├── SettingsTab.tsx                    # Credentials form & app package selector
-│   ├── SystemPromptSettingsCard.tsx       # System prompt editor & placeholder tags
-│   ├── ThemeToggle.tsx                    # Light / Dark / System
-│   └── theme-provider.tsx
-├── data/
-│   └── mockData.ts                        # Empty default arrays
-├── hooks/
-│   └── usePlayStoreActions.ts             # Hook managing Play Store API calls
-├── lib/
-│   ├── csvParser.ts                       # Play Console CSV parse & author sanitization
-│   ├── languageUtils.ts                   # ISO 639-1 → readable language names
-│   ├── reviewDedupe.ts                    # Dual-key deduplication helpers
-│   └── utils.ts                           # cn() helper
-└── types/
-    └── playstore.ts                       # Review, DeviceMetadata, config types & storage keys
-```
+3. Paste into Settings. Sync Cloud Storage to merge monthly reports into the active package. Existing drafts are preserved.
 
 ---
 
@@ -192,6 +122,7 @@ All routes are `POST` JSON handlers under `src/app/api/`.
 | `/api/list-apps`            | Discover packages for the service account           |
 | `/api/list-models`          | List Gemini models for the API key                  |
 | `/api/generate-reply`       | Contextual Gemini reply (or smart fallback)         |
+| `/api/themes` | Optional Gemini summary of recent feedback |
 | `/api/push-reply`           | `reviews.reply` push to Play Console                |
 
 ---
@@ -203,7 +134,7 @@ All routes are `POST` JSON handlers under `src/app/api/`.
 | Framework  | Next.js 16 (App Router), React 19             |
 | Runtime    | Bun                                           |
 | Play API   | `googleapis` (`androidpublisher` v3)          |
-| Historical | `@google-cloud/storage` + `csvParser.ts`      |
+| Historical | `@google-cloud/storage` + `src/features/reviews/parse-play-csv.ts`      |
 | AI         | `@google/genai` (dynamic model list)          |
 | UI         | shadcn/ui + `@base-ui/react`, Tailwind CSS v4 |
 | Icons      | `lucide-react`                                |

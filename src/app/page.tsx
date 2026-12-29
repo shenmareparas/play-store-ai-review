@@ -1,324 +1,233 @@
-'use client';
+import type { Metadata } from "next";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChartNoAxesColumn,
+  Check,
+  Inbox,
+  Layers,
+  MessageSquareText,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import { site, title, description } from "@/lib/site";
+import "./home.css";
+import { ThemeToggle } from "@/components/theme-toggle";
 
-import React, { useState, useMemo, useEffect, useCallback, useSyncExternalStore } from 'react';
-import { Sparkles, AlertTriangle, X, ExternalLink, Clock } from 'lucide-react';
-
-import { Review, ReleasePatchNote, PlayStoreConfig, PLAYSTORE_STORAGE_KEYS } from '@/types/playstore';
-import { PatchNotesManager } from '@/components/PatchNotesManager';
-import { SettingsTab } from '@/components/SettingsTab';
-import { NavigationHeader } from '@/components/NavigationHeader';
-import { ReviewFilterBar } from '@/components/ReviewFilterBar';
-import { ReviewsHeaderControls } from '@/components/ReviewsHeaderControls';
-import { ReviewFeed } from '@/components/ReviewFeed';
-
-import { deduplicateReviews } from '@/lib/reviewDedupe';
-import { usePlayStoreActions } from '@/hooks/usePlayStoreActions';
-import { QuotaToast } from '@/components/QuotaToast';
-
-const emptySubscribe = () => () => {};
-
-export default function Home() {
-  const [activeTab, setActiveTab] = useState<'reviews' | 'patchnotes' | 'settings'>('reviews');
-  
-  // State management with localStorage persistence
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [patchNotes, setPatchNotes] = useState<ReleasePatchNote[]>([]);
-  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedPatch = localStorage.getItem(PLAYSTORE_STORAGE_KEYS.PATCHNOTES) || localStorage.getItem(PLAYSTORE_STORAGE_KEYS.LEGACY_PATCHNOTES);
-      if (savedPatch) {
-        try {
-          setPatchNotes(JSON.parse(savedPatch));
-        } catch (e) {
-          console.error('Failed to parse saved patch notes:', e);
-        }
-      }
-
-      const savedReviews = localStorage.getItem(PLAYSTORE_STORAGE_KEYS.REVIEWS) || localStorage.getItem(PLAYSTORE_STORAGE_KEYS.LEGACY_REVIEWS);
-      if (savedReviews) {
-        try {
-          const rawList: Review[] = JSON.parse(savedReviews);
-          const deduplicated = deduplicateReviews(rawList);
-          setReviews(deduplicated);
-          localStorage.setItem(PLAYSTORE_STORAGE_KEYS.REVIEWS, JSON.stringify(deduplicated));
-        } catch (e) {
-          console.error('Failed to parse saved reviews:', e);
-        }
-      }
-    }
-  }, []);
-
-  const updateAndSaveReviews = useCallback((updater: (prev: Review[]) => Review[]) => {
-    setReviews(prev => updater(prev));
-  }, []);
-
-  useEffect(() => {
-    if (isMounted && typeof window !== 'undefined') {
-      localStorage.setItem(PLAYSTORE_STORAGE_KEYS.REVIEWS, JSON.stringify(reviews));
-    }
-  }, [reviews, isMounted]);
-
-  const mergeReviews = useCallback((incomingReviews: Review[]) => {
-    updateAndSaveReviews(prev => deduplicateReviews(prev, incomingReviews));
-  }, [updateAndSaveReviews]);
-
-  const updateAndSavePatchNotes = useCallback((newPatchNotes: ReleasePatchNote[]) => {
-    setPatchNotes(newPatchNotes);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(PLAYSTORE_STORAGE_KEYS.PATCHNOTES, JSON.stringify(newPatchNotes));
-    }
-  }, []);
-
-  const [config, setConfig] = useState<PlayStoreConfig>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(PLAYSTORE_STORAGE_KEYS.CONFIG) || localStorage.getItem(PLAYSTORE_STORAGE_KEYS.LEGACY_CONFIG);
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch (e) {
-          console.error('Failed to parse saved config:', e);
-        }
-      }
-    }
-    return {
-      packageName: process.env.NEXT_PUBLIC_DEFAULT_PACKAGE_NAME || '',
-      appName: 'Play Store Review AI Assistant',
-      geminiApiKey: '',
-      autoGenerateOnFetch: true,
-      replyTone: 'Empathetic & Friendly',
-      isMockMode: true
-    };
-  });
-
-  useEffect(() => {
-    if (isMounted && typeof window !== 'undefined') {
-      localStorage.setItem(PLAYSTORE_STORAGE_KEYS.CONFIG, JSON.stringify(config));
-    }
-  }, [config, isMounted]);
-
-  const handleUpdateConfig = (newConf: Partial<PlayStoreConfig>) => {
-    setConfig(prev => ({ ...prev, ...newConf }));
-  };
-
-  // Comprehensive Filters & Search State
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [ratingFilter, setRatingFilter] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [versionFilter, setVersionFilter] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<'NEWEST' | 'OLDEST' | 'RATING_LOW' | 'RATING_HIGH'>('NEWEST');
-
-  // Notification toast state (only dismisses when clicking X)
-  const [toast, setToast] = useState<{
-    message: string;
-    type?: 'info' | 'warning' | 'error';
-  } | null>(null);
-
-  const showToast = useCallback((msg: string, type: 'info' | 'warning' | 'error' = 'info') => {
-    setToast({ message: msg, type });
-  }, []);
-
-  // Update a review reply in local state
-  const handleUpdateReply = useCallback((
-    reviewId: string,
-    replyText: string,
-    status: Review['status'] = 'PENDING',
-    modelName?: string,
-    translatedReplyText?: string,
-    fallbackReason?: string
-  ) => {
-    updateAndSaveReviews(prev =>
-      prev.map(r => {
-        if (r.id === reviewId) {
-          return {
-            ...r,
-            status: status || r.status || 'PENDING',
-            aiReply: {
-              text: replyText,
-              translatedText: translatedReplyText || r.aiReply?.translatedText,
-              generatedAt: new Date().toISOString(),
-              model: modelName || config.geminiModel || (config.geminiApiKey ? 'Gemini AI' : 'smart-fallback-engine'),
-              fallbackReason: fallbackReason !== undefined ? fallbackReason : r.aiReply?.fallbackReason
-            }
-          };
-        }
-        return r;
-      })
-    );
-  }, [updateAndSaveReviews, config.geminiModel, config.geminiApiKey]);
-
-  const {
-    isFetchingLive,
-    handleFetchLiveReviews,
-    handleCsvFileUpload,
-    isFetchingBucket,
-    syncStatus,
-    handleFetchBucketReviews,
-    isFetchingPatchNotes,
-    handleFetchLivePatchNotes,
-    handlePushReply,
-    isBatchGenerating,
-    batchProgress,
-    handleBatchGenerate
-  } = usePlayStoreActions({
-    config,
-    reviews,
-    patchNotes,
-    updateAndSaveReviews,
-    mergeReviews,
-    updateAndSavePatchNotes,
-    setActiveTab,
-    showToast,
-    handleUpdateReply
-  });
-
-  // One-click cleaner for any existing duplicate reviews
-  const handleCleanDuplicates = () => {
-    const cleaned = deduplicateReviews(reviews);
-    const removedCount = reviews.length - cleaned.length;
-    updateAndSaveReviews(() => cleaned);
-    showToast(removedCount > 0 ? `Cleaned ${removedCount} duplicate reviews!` : 'No duplicates found!');
-  };
-
-  // Automatically fetch live reviews and patch notes on app load if credentials are configured
-  useEffect(() => {
-    if (isMounted && config.packageName && config.serviceAccountJson) {
-      handleFetchLiveReviews();
-      handleFetchLivePatchNotes();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMounted, config.packageName, config.serviceAccountJson]);
-
-  // Dynamic app version list extracted from live reviews
-  const availableVersions = useMemo(() => {
-    const versions = new Set<string>();
-    reviews.forEach(r => {
-      if (r.metadata.appVersionName) versions.add(r.metadata.appVersionName);
-    });
-    return Array.from(versions);
-  }, [reviews]);
-
-  // Enhanced filtering & sorting logic
-  const filteredReviews = useMemo(() => {
-    return reviews
-      .filter(r => {
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchAuthor = r.authorName.toLowerCase().includes(q);
-          const matchText = r.reviewText.toLowerCase().includes(q);
-          const matchDevice = r.metadata.deviceName.toLowerCase().includes(q);
-          if (!matchAuthor && !matchText && !matchDevice) return false;
-        }
-
-        if (ratingFilter !== 'ALL' && r.rating !== Number(ratingFilter)) return false;
-        if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
-        if (versionFilter !== 'ALL' && r.metadata.appVersionName !== versionFilter) return false;
-
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'NEWEST') return new Date(b.reviewDate).getTime() - new Date(a.reviewDate).getTime();
-        if (sortBy === 'OLDEST') return new Date(a.reviewDate).getTime() - new Date(b.reviewDate).getTime();
-        if (sortBy === 'RATING_LOW') return a.rating - b.rating;
-        if (sortBy === 'RATING_HIGH') return b.rating - a.rating;
-        return 0;
-      });
-  }, [reviews, searchQuery, ratingFilter, statusFilter, versionFilter, sortBy]);
-
-  const resetFilters = () => {
-    setSearchQuery('');
-    setRatingFilter('ALL');
-    setStatusFilter('ALL');
-    setVersionFilter('ALL');
-    setSortBy('NEWEST');
-  };
-
-  const hasActiveFilters = searchQuery !== '' || ratingFilter !== 'ALL' || statusFilter !== 'ALL' || versionFilter !== 'ALL' || sortBy !== 'NEWEST';
-  const pendingCount = reviews.filter(r => r.status === 'PENDING').length;
-
+export const metadata: Metadata = {
+  metadataBase: site ? new URL(site) : undefined,
+  title,
+  description,
+  alternates: site ? { canonical: "/" } : undefined,
+  openGraph: {
+    type: "website",
+    siteName: "Review Desk",
+    title,
+    description,
+    url: site,
+    images: site ? ["/social.png"] : undefined,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: site ? ["/social.png"] : undefined,
+  },
+};
+const features = [
+  [
+    Inbox,
+    "One review inbox",
+    "Sync recent Google Play reviews or bring in historical CSV reports. Filter by star rating, language, app version and reply status.",
+  ],
+  [
+    MessageSquareText,
+    "Replies in context",
+    "Give Gemini your release notes and a few words of direction. Rewrite a draft, edit it yourself and approve each public response.",
+  ],
+  [
+    ChartNoAxesColumn,
+    "Feedback by release",
+    "Compare ratings across versions and devices. Explore recurring complaints with optional AI summaries or export the data as CSV.",
+  ],
+] as const;
+const questions = [
+  [
+    "Can I try it without connecting Google Play?",
+    "Yes. Open the console and import a Play Console review CSV. You can explore ratings and write drafts without connecting to Google Play.",
+  ],
+  [
+    "Does AI post replies automatically?",
+    "No. Gemini can draft several replies at once. You review each reply and confirm before it goes public. Publishing requires Google Play permissions and an official review ID.",
+  ],
+  [
+    "Where is my data stored?",
+    "Reviews, drafts and release notes are saved in this browser by app package. Requests use the app server and relevant Google services. Use a trusted private deployment and server credentials for live work.",
+  ],
+  [
+    "What do I need for AI replies?",
+    "Configure a Gemini API key in your deployment or in Settings. You can also write replies manually. Google API usage limits and charges may apply.",
+  ],
+];
+function Brand() {
   return (
-    <div className="min-h-dvh bg-background text-foreground font-sans pb-16">
-      {/* Toast Notification with Live Countdown */}
-      <QuotaToast toast={toast} onDismiss={() => setToast(null)} />
-
-      {/* Navigation Header */}
-      <NavigationHeader
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        pendingCount={pendingCount}
-        patchNotesCount={patchNotes.length}
-        isMounted={isMounted}
-      />
-
-      {/* Main Container */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
-        {activeTab === 'reviews' && (
-          <div className="space-y-6">
-            <ReviewsHeaderControls
-              handleCsvFileUpload={handleCsvFileUpload}
-              isFetchingBucket={isFetchingBucket}
-              handleFetchBucketReviews={handleFetchBucketReviews}
-              isFetchingLive={isFetchingLive}
-              handleFetchLiveReviews={handleFetchLiveReviews}
-              isBatchGenerating={isBatchGenerating}
-              batchProgress={batchProgress}
-              handleBatchGenerate={handleBatchGenerate}
-              syncStatus={syncStatus}
-            />
-
-            {/* Comprehensive Search & Filter Control Bar */}
-            <ReviewFilterBar
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              ratingFilter={ratingFilter}
-              setRatingFilter={setRatingFilter}
-              statusFilter={statusFilter}
-              setStatusFilter={setStatusFilter}
-              versionFilter={versionFilter}
-              setVersionFilter={setVersionFilter}
-              availableVersions={availableVersions}
-              hasActiveFilters={hasActiveFilters}
-              resetFilters={resetFilters}
-              reviewsCount={filteredReviews.length}
-              totalReviewsCount={reviews.length}
-              handleCleanDuplicates={handleCleanDuplicates}
-            />
-
-            {/* Review Feed */}
-            <ReviewFeed
-              filteredReviews={filteredReviews}
-              patchNotes={patchNotes}
-              apiKey={config.geminiApiKey}
-              model={config.geminiModel}
-              replyTone={config.replyTone}
-              customSystemPrompt={config.customSystemPrompt}
-              onUpdateReply={handleUpdateReply}
-              onPushReply={handlePushReply}
-              onShowToast={showToast}
-            />
+    <Link className="wordmark" href="/">
+      <Image src="/review-desk.svg" alt="" width={38} height={38} unoptimized />
+      Review Desk
+    </Link>
+  );
+}
+function Launch() {
+  return (
+    <Link className="launch" href="/console" prefetch={false}>
+      Open console <ArrowRight size={17} />
+    </Link>
+  );
+}
+function Example() {
+  return (
+    <figure aria-label="Example review and draft reply" className="example">
+      <div className="sampletop">
+        <span>
+          <Inbox size={18} />
+          Review inbox
+        </span>
+        <small>Example</small>
+      </div>
+      <div className="reviewpaper">
+        <div className="person">
+          <b>M</b>
+          <div>
+            <strong>Maya Patel</strong>
+            <div aria-label="Four out of five stars" className="rating">
+              ★★★★<span>★</span>
+            </div>
           </div>
-        )}
-
-        {activeTab === 'patchnotes' && (
-          <PatchNotesManager
-            patchNotes={patchNotes}
-            onAddPatchNote={(note) => setPatchNotes([note, ...patchNotes])}
-            onDeletePatchNote={(id) => setPatchNotes(patchNotes.filter(p => p.id !== id))}
-            onFetchLivePatchNotes={handleFetchLivePatchNotes}
-            isFetchingPatchNotes={isFetchingPatchNotes}
-          />
-        )}
-
-        {activeTab === 'settings' && (
-          <SettingsTab
-            config={config}
-            onUpdateConfig={handleUpdateConfig}
-          />
-        )}
+          <small>v2.4.0</small>
+        </div>
+        <p>
+          The new map is so much easier to use! Can I save a route for offline
+          hikes?
+        </p>
+      </div>
+      <div className="replypaper">
+        <strong>
+          <Sparkles size={16} /> Suggested reply
+        </strong>
+        <p>
+          Thanks, Maya! Tap the bookmark on a route, then choose Download.
+          You’ll find it under Saved even when you’re offline.
+        </p>
+        <div>
+          <small>
+            <Check size={15} /> Draft saved
+          </small>
+          <span>
+            <Send size={14} /> Review reply
+          </span>
+        </div>
+      </div>
+    </figure>
+  );
+}
+export default function Home() {
+  return (
+    <div className="landing">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            name: "Review Desk",
+            url: site,
+            description,
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "Web",
+            featureList: features.map((f) => f[1]),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
+      <header>
+        <Brand />
+        <nav>
+          <a href="#workflow">How it works</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div className="headerActions">
+          <ThemeToggle />
+          <Launch />
+        </div>
+      </header>
+      <main>
+        <section className="intro">
+          <div className="pitch">
+            <div className="eyebrow">
+              <span /> For Android app teams
+            </div>
+            <h1>
+              Google Play reviews.
+              <br />
+              <em>Thoughtful replies.</em>
+            </h1>
+            <p>
+              Find the reviews that need you, draft a response with Gemini and
+              publish it to Google Play. You have the final say on every reply.
+            </p>
+            <div className="actions">
+              <Launch />
+              <a href="#workflow">
+                How it works <ArrowUpRight size={16} />
+              </a>
+            </div>
+          </div>
+          <div className="stage">
+            <Example />
+          </div>
+        </section>
+        <section id="workflow">
+          <div className="eyebrow">How it works</div>
+          <h2>From first rating to final reply.</h2>
+          <div className="steps">
+            {features.map(([Icon, label, body]) => (
+              <article key={label}>
+                <Icon size={25} />
+                <h3>{label}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="start">
+          <div>
+            <Layers />
+            <h2>Start with a single CSV.</h2>
+            <p>
+              Import a review report from Play Console. Connect your app when
+              you’re ready to sync and publish.
+            </p>
+          </div>
+          <Launch />
+        </section>
+        <section id="faq">
+          <h2>Common questions</h2>
+          <div>
+            {questions.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
+      <footer>
+        <Brand />
+        <span>Independent software for Android developers.</span>
+        <a href="#workflow">How it works ↑</a>
+      </footer>
     </div>
   );
 }

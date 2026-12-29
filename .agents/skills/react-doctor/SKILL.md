@@ -6,27 +6,27 @@ version: "1.2.0"
 
 # React Doctor
 
-Scans React codebases for security, performance, correctness, and architecture issues. Outputs a 0–100 health score.
+This repository adapts [upstream React Doctor](https://github.com/millionco/react-doctor/tree/main/skills/react-doctor) skill 1.2.0 for Bun. CLI options were checked with react-doctor 0.9.23. Run commands from the repository root.
 
-## After making React code changes:
+## Review a change
 
-Run `bunx react-doctor@latest --verbose --scope changed` and check the score did not regress.
+1. Review the diff and the [ownership map](../../PROJECT_CONTEXT.md). Check which routes, features, storage keys and integrations are affected.
+2. Use the same scope and base before and after changes. Include untracked files during moves. Use full scope if the comparison branch is unavailable or the change crosses features.
 
-If the score dropped, fix the regressions before committing.
+```bash
+bunx react-doctor@latest --verbose --scope changed --base origin/main --include-untracked --no-score
+bunx react-doctor@latest --verbose --scope full --no-score
+```
 
-## For general cleanup or code improvement:
+3. Confirm each finding in the source. Start with correctness and accessibility. For storage diagnostics, inspect the client mount boundary and the package migration tests. For form state, verify that edits survive unrelated rerenders. For list performance, test with a large inbox.
+4. Fix relevant issues and rerun the same scan. Record unresolved findings with their impact. Use [rule guidance](references/explain.md) when a diagnostic needs explanation. Avoid suppressing rules to improve a score.
+5. Run `bun run check` and `bun run build`. Check both themes and mobile navigation for UI changes. Intercept external integrations and never publish a real reply during verification.
 
-Run `bunx react-doctor@latest --verbose` (the default `--scope full`) to scan the full codebase. Fix issues by severity — errors first, then warnings.
+## Scores and scope
 
-## For a focused UI design audit:
+`--no-score` skips the score API. Omit it for a scored run or use `bun run doctor --score`. If the service cannot be reached, report local diagnostics and mark the score unavailable. A changed-file scan may omit existing warnings. Include the scope and the number of files scanned in audit notes.
 
-Run `bunx react-doctor@latest design --verbose`. This selects only design-tagged UI composition, typography, interaction, accessibility, and motion rules, including focused rules that remain opt-in during a general health scan.
-
-## For runtime performance problems:
-
-Run `bunx react-doctor@latest scan <url> --format json` in an interactive terminal. React Doctor opens an isolated system Chrome profile, records a DevTools trace while the user reproduces the slow interaction, and flashes purple outlines with component names as React renders. It stops when they press Enter. Read the structured summary first, then inspect the returned local `.json.gz` trace for CPU, browser, and React component evidence.
-
-If the user needs their authenticated browser state, use `--cdp <remote-debugging-url>`. This requires Chrome to already be running with remote debugging. Never ask for cookies or copy the user's browser profile. Treat the trace as sensitive local application data and never upload it without explicit permission.
+Use `bunx react-doctor@latest design --verbose` for an optional design pass. Use `bunx react-doctor@latest --help` to confirm options when upgrading.
 
 ## /doctor — full local triage workflow
 
@@ -49,7 +49,7 @@ When the user wants to understand a rule, disagrees with one, or wants to disabl
 ## Command
 
 ```bash
-bunx react-doctor@latest --verbose --scope changed
+bunx react-doctor@latest --verbose --scope changed --base origin/main --include-untracked --no-score
 ```
 
 | Flag              | Purpose                                                          |
