@@ -130,6 +130,16 @@ html {
   font-display: swap;
 }
 :root {
+  --desk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --font-inter: Inter;
   --font-heading: Inter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

@@ -372,20 +372,46 @@
       opacity: 1;
     }
   }
+  .pitch .actions,
   .example {
-    animation: rise 0.5s ease-out both;
+    animation: rise 480ms var(--desk-ease) backwards;
   }
   .replypaper {
-    animation: rise 0.45s 0.22s ease-out both;
+    animation: rise 460ms 160ms var(--desk-ease) backwards;
   }
-  .landing details[open] p {
-    animation: rise 0.2s ease-out;
+  .landing summary::after {
+    transition: transform 240ms var(--desk-ease);
+  }
+  .landing [open] summary::after {
+    content: "+";
+    transform: rotate(45deg);
+  }
+  @supports (interpolate-size: allow-keywords) and
+    selector(details::details-content) {
+    .landing details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      height: 0;
+      opacity: 0;
+      transition:
+        height 260ms var(--desk-ease),
+        opacity 180ms ease,
+        content-visibility 260ms allow-discrete;
+    }
+    .landing details[open]::details-content {
+      height: auto;
+      opacity: 1;
+    }
+  }
+  .landing .launch:active {
+    scale: 0.98;
   }
   .landing a,
   .landing a svg {
     transition:
       background-color 0.2s,
-      transform 0.2s,
+      transform 260ms var(--desk-ease),
+      scale 160ms var(--desk-ease),
       color 0.2s;
   }
   .landing .launch:hover svg {

@@ -8,7 +8,6 @@
 .desk button,
 .control {
   cursor: pointer;
-  transition: background-color 0.16s;
 }
 .desk button:disabled {
   opacity: 0.5;
@@ -450,11 +449,26 @@
   }
   .desk article,
   .desk .notice,
-  .desk .charts,
-  .desk .metrics,
+  .desk .split,
   .desk .panel:not(.split),
   .desk main > div:not([hidden]) > .views {
-    animation: desk-in 0.22s ease-out;
+    animation: desk-in 260ms var(--desk-ease) backwards;
+  }
+  .desk .charts > .panel {
+    animation-delay: 50ms;
+  }
+  @media (min-width: 821px) {
+    .desk aside {
+      transition: width 260ms var(--desk-ease);
+    }
+    .desk aside :is(button, .brand) {
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow: clip;
+    }
+    .desk aside :is(svg, img) {
+      flex-shrink: 0;
+    }
   }
   .desk button,
   .desk .entry,
@@ -462,11 +476,14 @@
     transition:
       background-color 0.16s,
       color 0.16s,
-      transform 0.16s,
+      border-color 180ms ease,
+      scale 160ms var(--desk-ease),
+      transform 220ms var(--desk-ease),
       box-shadow 0.16s;
   }
   .desk button:active:not(:disabled) {
-    transform: scale(0.975);
+    scale: 0.98;
+    transition-duration: 80ms;
   }
   .desk .primaryAction:hover:not(:disabled) {
     transform: translateY(-1px);
@@ -474,17 +491,12 @@
   }
   .desk .bar i {
     transform-origin: left;
-    animation: grow-bar 0.4s ease-out;
+    animation: grow-bar 480ms var(--desk-ease) backwards;
+    transition: width 320ms var(--desk-ease);
   }
   @keyframes grow-bar {
     from {
       transform: scaleX(0);
     }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .desk * {
-    transition: none !important;
-    animation: none !important;
   }
 }
