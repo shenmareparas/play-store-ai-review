@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/review-desk.svg" alt="Review Desk logo" width="96" height="96" />
+</p>
+
 # Review Desk for Google Play
 
 Review Desk helps Android teams collect Google Play feedback, draft replies with Gemini and review each response before publishing. Start with a CSV or connect a Play service account for live sync.
