@@ -25,3 +25,7 @@ These are local samples, sensitive to browser scheduling and CPU contention. The
 ## Remaining limits
 
 A saved change still serializes the full review list. Browser quotas can be reached for longer reviews or multiple apps. Consider IndexedDB with per-review records if larger deployments hit that limit. Verify real-world load and interaction latency on representative phones after deployment.
+
+## Landing page
+
+One local Chromium run on the clean production build recorded 760 ms Largest Contentful Paint, zero Cumulative Layout Shift and 485,082 decoded JavaScript bytes. This was a local server without simulated mobile network latency. Widths of 320, 390, 768, 1024 and 1440 pixels were checked along with reduced motion and console navigation.
