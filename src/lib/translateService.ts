@@ -23,7 +23,7 @@ export async function translateToEnglishFree(
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data[0])) {
-        const translated = data[0].map((part: any) => part[0]).join('').trim();
+        const translated = data[0].map((part: string[]) => part[0]).join('').trim();
         const detectedLang = typeof data[2] === 'string' ? data[2] : hintLanguage;
         if (translated && translated.toLowerCase() !== trimmed.toLowerCase()) {
           return { translatedText: translated, detectedLanguage: detectedLang };
@@ -45,7 +45,7 @@ export async function translateToEnglishFree(
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data[0])) {
-        const translated = data[0].map((part: any) => part[0]).join('').trim();
+        const translated = data[0].map((part: string[]) => part[0]).join('').trim();
         const detectedLang = typeof data[2] === 'string' ? data[2] : hintLanguage;
         if (translated && translated.toLowerCase() !== trimmed.toLowerCase()) {
           return { translatedText: translated, detectedLanguage: detectedLang };

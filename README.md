@@ -6,57 +6,18 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 
 ---
 
-## Key Features
+## Review desk
 
-- **Live Google Play review fetching**
-  - Official Google Play Developer API (`androidpublisher_v3`) via service account credentials.
-  - Page-token pagination (default up to 1000 reviews, hard cap 5000).
-  - Auto-fetch on load when package name + service account JSON are saved.
-- **Historical review import (two paths)**
-  - **Import CSV** — upload monthly/annual Play Console review reports (preserves official Review IDs).
-  - **Sync Cloud Storage** — one-click pull of all `gs://pubsite_prod_rev_.../reviews/` CSV reports via `@google-cloud/storage`.
-- **Zero-cost multi-tier review translation**
-  - Prefers Play Console free auto-translations (`userComment.originalText` vs `userComment.text`).
-  - Robust multi-tier fallback service (`translateService.ts`) with dictionary, web, app endpoints and sanitized MyMemory fallback.
-  - Automatically translates non-English review text and non-English AI responses without requiring third-party API keys.
-  - Human-readable language badges via `languageUtils.ts`.
-- **Author name sanitization & generic greeting guardrails**
-  - Excludes language column matching during CSV parse; sanitizes 2-5 letter language codes (`en`, `es`, `hi`, `fr`, `de`, `pt-BR`) to `'Google Play User'`.
-  - Replies generated for generic users (`'Google Play User'` or unknown) greet generally (`Hi,`, `Hello,`) and **never** address or output the literal phrase `'Google Play User'`.
-- **Device & version context**
-  - Device manufacturer/model, Android SDK, app version name/code, language, optional RAM.
-- **Live release patch notes**
-  - Fetches production / beta / alpha / internal track changelogs from Play Console.
-  - Backfills historical version stubs from recent reviews.
-  - Manual add/edit in the Patch Notes tab; persisted in `localStorage`.
-- **System Prompt Customization & Interactive Placeholders**
-  - Customize AI System Prompt in Settings UI or via `GEMINI_SYSTEM_PROMPT` in `.env.local`.
-  - 12 Dynamic Placeholders: `{{authorName}}`, `{{rating}}`, `{{reviewText}}`, `{{replyTone}}`, `{{deviceName}}`, `{{deviceLanguage}}`, `{{appVersionName}}`, `{{appVersionCode}}`, `{{latestAppVersionName}}`, `{{latestAppVersionCode}}`, `{{androidVersion}}`, `{{activePatchNotesText}}`.
-  - Interactive **Click-to-Insert** tags grid in Settings tab inserts variables at cursor position.
-- **Targeted Per-Review Instructions ("Instruct AI")**
-  - Expandable **Instruct AI** panel on each review card (`ReviewCard.tsx`).
-  - Custom instruction input + 4 one-click quick preset chips (`Ask for crash log & email support`, `Mention fix coming in next build`, `Apologize & offer promo code`, `Ask user to re-rate if issue resolved`).
-- **Outdated App Version Bug/Lag Auto-Update Advice**
-  - Detects bug/performance keywords (`buggy`, `laggy`, `bug`, `lag`, `crash`, `freeze`, `slow`, `glitch`) on outdated app versions and explicitly instructs user to update from Google Play.
-- **Google Play 350-Character Response Limit Guardrails**
-  - Prompt length instruction ($< 320$ chars) & server-side auto-trimming under 340 chars.
-  - Server-side `/api/push-reply` length validation ($\le 350$ chars).
-  - Live character counter pill (`X / 350 characters`) in `ReviewCard.tsx` with red warning badge and disabled push button if $> 350$ chars.
-- **Dynamic Gemini Model Discovery & Smart Fallback Engine**
-  - Settings → **Fetch Available Models** (`/api/list-models`).
-  - Dynamic live model resolution order: request payload $\rightarrow$ `GEMINI_MODEL` $\rightarrow$ live API model discovery (`ai.models.list()`) $\rightarrow$ fallback.
-  - Automatic fallback to local Smart Rule Engine when Gemini API encounters errors or limits, with detailed reason extraction.
-- **Persistent Notifications & Live Quota Countdown (`QuotaToast`)**
-  - Toast notifications remain on screen until manually dismissed with the `✕` close button.
-  - When Gemini free tier quota (429 / Resource Exhausted) is hit, displays a live second-by-second countdown timer (`🕒 Retry in Xh Ym Zs`), fallback engine status, and direct rate-limit documentation links.
-- **Direct push to Play Console**
-  - One-click `androidpublisher.reviews.reply` after approving a draft.
-- **Local persistence**
-  - Config, reviews, and patch notes stored in browser `localStorage` across sessions.
-- **Theme**
-  - Light / Dark / System via `next-themes`.
+- Connect a package in Settings. Sync live reviews, upload CSV files or import Cloud Storage history. Use a trusted private deployment because the API routes can use server credentials.
+- Browse the inbox with J and K. Filter by date, language, version, stars or status. Select reviews and draft missing replies in groups of four. Only a confirmed individual reply can be published.
+- Manual edits persist in this browser. Undo restores the last draft after regeneration. Replies are limited to 350 characters. CSV placeholder IDs need a matching live review before publication.
+- Overview links to filtered queues. Analytics exports the date range as CSV and optionally sends up to 100 recent review texts to Gemini for theme analysis.
+- Compare releases and select which notes to include in AI context.
+- Browser storage is scoped by package for reviews, sync timestamps and notes. Legacy data is copied for the original package. Settings remain browser-wide. Prefer server environment variables for keys.
 
----
+## Checks
+
+Run `node tests/merge.test.mjs` on Node 24 to test sync behavior. Run `npm run lint` and `npm run build` before deployment.
 
 ## Quick Start
 
@@ -134,52 +95,6 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 
 ---
 
-## Project Architecture
-
-```text
-src/
-├── app/
-│   ├── api/
-│   │   ├── fetch-bucket-reviews/route.ts  # GCS historical CSV sync
-│   │   ├── fetch-patchnotes/route.ts      # Play Console track release notes
-│   │   ├── fetch-reviews/route.ts         # Live reviews + zero-cost translation
-│   │   ├── generate-reply/route.ts        # Gemini / fallback reply generator
-│   │   ├── list-apps/route.ts             # Authorized app package discovery
-│   │   ├── list-models/route.ts           # Live Gemini model list
-│   │   └── push-reply/route.ts            # Direct Play Console reply push
-│   ├── globals.css                        # Tailwind v4 + theme tokens
-│   ├── layout.tsx                         # Fonts + ThemeProvider
-│   └── page.tsx                           # Main app shell & layout coordinator
-├── components/
-│   ├── ui/                                # shadcn/ui (Base UI primitives)
-│   ├── InstructAiPanel.tsx                # Expandable per-review directions panel
-│   ├── MetadataCard.tsx                   # Device / version / language badges
-│   ├── NavigationHeader.tsx               # Top header bar & tab navigation
-│   ├── PatchNotesManager.tsx              # Release notes editor + live fetch
-│   ├── PushedReplyBox.tsx                 # Published developer reply box
-│   ├── ReviewCard.tsx                     # Review item UI & direct push
-│   ├── ReviewFeed.tsx                     # Review list renderer & empty state
-│   ├── ReviewFilterBar.tsx                # Search, filter, and sort controls
-│   ├── ReviewsHeaderControls.tsx          # CSV import, GCS sync, & live fetch buttons
-│   ├── SettingsTab.tsx                    # Credentials form & app package selector
-│   ├── SystemPromptSettingsCard.tsx       # System prompt editor & placeholder tags
-│   ├── ThemeToggle.tsx                    # Light / Dark / System
-│   └── theme-provider.tsx
-├── data/
-│   └── mockData.ts                        # Empty default arrays
-├── hooks/
-│   └── usePlayStoreActions.ts             # Hook managing Play Store API calls
-├── lib/
-│   ├── csvParser.ts                       # Play Console CSV parse & author sanitization
-│   ├── languageUtils.ts                   # ISO 639-1 → readable language names
-│   ├── reviewDedupe.ts                    # Dual-key deduplication helpers
-│   └── utils.ts                           # cn() helper
-└── types/
-    └── playstore.ts                       # Review, DeviceMetadata, config types & storage keys
-```
-
----
-
 ## API Routes
 
 All routes are `POST` JSON handlers under `src/app/api/`.
@@ -192,6 +107,7 @@ All routes are `POST` JSON handlers under `src/app/api/`.
 | `/api/list-apps`            | Discover packages for the service account           |
 | `/api/list-models`          | List Gemini models for the API key                  |
 | `/api/generate-reply`       | Contextual Gemini reply (or smart fallback)         |
+| `/api/themes` | Optional Gemini summary of recent feedback |
 | `/api/push-reply`           | `reviews.reply` push to Play Console                |
 
 ---

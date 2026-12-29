@@ -28,12 +28,12 @@ export async function POST(req: Request) {
 
     try {
       const response = await ai.models.list();
-      
+
       // Iterate through models and filter text generation models
       for await (const m of response) {
         const rawName = m.name || '';
         const cleanName = rawName.startsWith('models/') ? rawName.replace('models/', '') : rawName;
-        
+
         // Include generateContent models (gemini models)
         if (cleanName.includes('gemini') && !cleanName.includes('embedding') && !cleanName.includes('imagen') && !cleanName.includes('audio') && !cleanName.includes('tts')) {
           modelsList.push({
@@ -43,20 +43,20 @@ export async function POST(req: Request) {
           });
         }
       }
-    } catch (listErr: any) {
-      console.warn('ai.models.list() call failed, trying REST endpoint:', listErr?.message);
+    } catch {
+
 
       // Fallback via direct REST call if SDK iterator has issues
-      const restRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${effectiveApiKey}`);
+      const restRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models",{headers:{"x-goog-api-key":effectiveApiKey}});
       if (restRes.ok) {
         const restData = await restRes.json();
-        
+
         if (restData && restData.models) {
-          restData.models.forEach((m: any) => {
+          restData.models.forEach((m: {name:string,displayName?:string,description?:string,supportedGenerationMethods?:string[]}) => {
             const rawName = m.name || '';
             const cleanName = rawName.startsWith('models/') ? rawName.replace('models/', '') : rawName;
             const supportedMethods = new Set(m.supportedGenerationMethods || []);
-            
+
             if (cleanName.includes('gemini') && supportedMethods.has('generateContent')) {
               modelsList.push({
                 name: cleanName,
@@ -83,12 +83,12 @@ export async function POST(req: Request) {
       fetchedAt: new Date().toISOString()
     });
 
-  } catch (error: any) {
-    console.error('Failed to list Gemini models:', error);
+  } catch {
+
     return NextResponse.json(
-      { 
-        success: false, 
-        error: error?.message || 'Failed to fetch available Gemini models from Google AI Studio.' 
+      {
+        success: false,
+        error: 'Failed to fetch available Gemini models from Google AI Studio.'
       },
       { status: 500 }
     );

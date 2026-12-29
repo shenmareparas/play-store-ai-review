@@ -63,7 +63,7 @@ export async function parsePlayConsoleCsv(csvText: string, targetPackageName?: s
     )
   );
 
-  const rawParsedItems: any[] = [];
+  const rawParsedItems = [];
 
   for (let i = 1; i < lines.length; i++) {
     const columns = parseCsvLine(lines[i]);

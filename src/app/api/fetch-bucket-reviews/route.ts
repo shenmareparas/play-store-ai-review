@@ -3,6 +3,7 @@ import { Storage } from '@google-cloud/storage';
 import { parsePlayConsoleCsv } from '@/lib/csvParser';
 
 interface FetchBucketReviewsRequest {
+  checkOnly?:boolean;
   packageName?: string;
   serviceAccountJson?: string;
   storageBucketUri?: string;
@@ -65,12 +66,13 @@ export async function POST(req: Request) {
     });
 
     const bucket = storage.bucket(bucketName);
+    if(body.checkOnly){await bucket.getFiles({prefix,maxResults:1,autoPaginate:false});return NextResponse.json({success:true})}
     const [files] = await bucket.getFiles({ prefix });
 
     const targetPackageName = body.packageName || undefined;
 
     // Filter for CSV files matching the reviews prefix and optional package name in filename/path
-    const csvFiles = files.filter((file: any) => {
+    const csvFiles = files.filter((file) => {
       if (!file.name.endsWith('.csv')) return false;
       if (targetPackageName) {
         const lowerName = file.name.toLowerCase();
@@ -93,11 +95,11 @@ export async function POST(req: Request) {
     }
 
     // Sort files to pick the latest report files (e.g. reviews_202607_*.csv)
-    csvFiles.sort((a: any, b: any) => b.name.localeCompare(a.name));
+    csvFiles.sort((a, b) => b.name.localeCompare(a.name));
 
     // Fetch and parse all historical monthly review CSV files without limit
     const targetFiles = csvFiles;
-    let allReviews: any[] = [];
+    let allReviews: import('@/types/playstore').Review[] = [];
 
     for (const file of targetFiles) {
       const [contentBuffer] = await file.download();
@@ -120,13 +122,13 @@ export async function POST(req: Request) {
       fetchedFilesCount: targetFiles.length
     });
 
-  } catch (error: any) {
-    console.error('Failed to fetch reviews from Google Cloud Storage bucket:', error);
+  } catch {
+
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || 'Failed to access Play Console Storage URI bucket.',
-        details: error?.response?.data || undefined
+        error: 'Failed to access Play Console Storage URI bucket.',
+
       },
       { status: 500 }
     );

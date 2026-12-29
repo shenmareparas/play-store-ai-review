@@ -46,13 +46,13 @@ export async function POST(req: Request) {
     try {
       // Query Google Play Developer API for authorized applications
       const client = await auth.getClient();
-      const res = await client.request({
+      const res = await client.request<{applications?: {packageName:string,title?:string}[]}>({
         url: 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications'
       }).catch(() => null);
 
-      if (res && (res.data as any)?.applications) {
-        const apps = (res.data as any).applications || [];
-        apps.forEach((app: any) => {
+      if (res && res.data?.applications) {
+        const apps = res.data.applications || [];
+        apps.forEach((app) => {
           if (app.packageName) {
             appsList.push({
               packageName: app.packageName,
@@ -61,8 +61,8 @@ export async function POST(req: Request) {
           }
         });
       }
-    } catch (apiErr) {
-      console.warn('Applications discovery error:', apiErr);
+    } catch {
+
     }
 
     return NextResponse.json({
@@ -72,13 +72,13 @@ export async function POST(req: Request) {
       fetchedAt: new Date().toISOString()
     });
 
-  } catch (error: any) {
-    console.error('Failed to list applications from Google Play Console:', error);
+  } catch {
+
     return NextResponse.json(
       { 
         success: false, 
-        error: error?.message || 'Failed to list apps from Google Play Console.',
-        details: error?.response?.data || undefined
+        error: 'Failed to list apps from Google Play Console.',
+
       },
       { status: 500 }
     );

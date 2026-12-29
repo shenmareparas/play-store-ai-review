@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const patchNotesList: any[] = [];
+    const patchNotesList: import('@/types/playstore').ReleasePatchNote[] = [];
     const processedVersions = new Set<string>();
 
     const trackResponses = await Promise.allSettled(
@@ -83,9 +83,9 @@ export async function POST(req: Request) {
       const { trackName, trackRes } = result.value;
 
       const releases = trackRes.data.releases || [];
-      releases.forEach((rel: any) => {
+      releases.forEach((rel) => {
         const releaseNotes = rel.releaseNotes || [];
-        const englishNote = releaseNotes.find((n: any) => n.language?.toLowerCase() === 'en-us' || n.language?.toLowerCase() === 'en') || releaseNotes[0];
+        const englishNote = releaseNotes.find((n) => n.language?.toLowerCase() === 'en-us' || n.language?.toLowerCase() === 'en') || releaseNotes[0];
         
         const noteText = englishNote?.text?.trim() || '';
         const versionCode = rel.versionCodes?.[0] ? Number(rel.versionCodes[0]) : 1;
@@ -175,13 +175,13 @@ export async function POST(req: Request) {
       fetchedAt: new Date().toISOString()
     });
 
-  } catch (error: any) {
-    console.error('Failed to fetch live patch notes from Play Console API:', error);
+  } catch {
+
     return NextResponse.json(
       { 
         success: false, 
-        error: error?.message || 'Failed to fetch release notes from Google Play Developer API.',
-        details: error?.response?.data || undefined
+        error: 'Failed to fetch release notes from Google Play Developer API.',
+
       },
       { status: 500 }
     );

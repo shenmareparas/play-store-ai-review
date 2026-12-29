@@ -119,8 +119,8 @@ export async function POST(req: Request) {
                 break;
               }
             }
-          } catch (listErr: any) {
-            console.warn('Could not list models with provided key:', listErr?.message || listErr);
+          } catch {
+
           }
         }
         if (!targetModel) targetModel = 'gemini-1.5-flash';
@@ -164,15 +164,9 @@ export async function POST(req: Request) {
             generatedAt: new Date().toISOString()
           });
         }
-      } catch (geminiError: any) {
-        console.warn('Gemini API call failed, falling back to smart contextual generator:', geminiError?.message || geminiError);
-        const errMsg = geminiError?.message || String(geminiError);
-        try {
-          const parsed = JSON.parse(errMsg);
-          geminiFailureReason = parsed?.error?.message || errMsg;
-        } catch {
-          geminiFailureReason = errMsg;
-        }
+      } catch {
+
+        geminiFailureReason = 'Gemini unavailable. Check key, model and quota.';
       }
     } else {
       geminiFailureReason = 'Gemini API Key is not configured. Please add your key in the Settings tab.';
@@ -217,9 +211,9 @@ export async function POST(req: Request) {
       generatedAt: new Date().toISOString()
     });
 
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to generate AI reply' },
+      { success: false, error: 'Failed to generate AI reply' },
       { status: 500 }
     );
   }
@@ -230,8 +224,8 @@ async function translateToEnglishFree(text: string): Promise<string | undefined>
   try {
     const res = await freeTranslateService(text);
     return res?.translatedText;
-  } catch (err) {
-    console.warn('Free translation error for generated reply:', err);
+  } catch {
+
     return undefined;
   }
 }

@@ -1,21 +1,15 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { 
   Key, 
   Sliders, 
-  Check, 
   ShieldCheck, 
   HelpCircle, 
-  Sparkles, 
-  RotateCcw, 
-  FileText, 
-  Plus, 
   Eye, 
   EyeOff, 
   CheckCircle2, 
   Package, 
   Cpu, 
   HardDrive, 
-  Terminal 
 } from 'lucide-react';
 import { PlayStoreConfig } from '@/types/playstore';
 import { Button } from '@/components/ui/button';
@@ -24,52 +18,9 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { SystemPromptSettingsCard } from './SystemPromptSettingsCard';
 
-const DEFAULT_PROMPT = `You are a professional Mobile App Support & Developer Relations representative responding to Google Play Store reviews for our Android Application.
-
-CONTEXT & USER DETAILS:
-- User Name: {{authorName}}
-- User Rating: {{rating}} out of 5 Stars
-- User Review Content: "{{reviewText}}"
-
-USER DEVICE & ENVIRONMENT SPECIFICATIONS:
-- Device Model: {{deviceName}}
-- Device Language: {{deviceLanguage}}
-- Installed App Version Name: {{appVersionName}}
-- Installed App Version Code: {{appVersionCode}}
-- Latest Release App Version: {{latestAppVersionName}}
-- Android Operating System Version: {{androidVersion}}
-
-RECENT APP RELEASE NOTES & BUG FIX HISTORY:
-{{activePatchNotesText}}
-
-INSTRUCTIONS FOR GENERATING THE RESPONSE:
-1. Desired Tone: {{replyTone}}.
-2. Always address the user politely by name ({{authorName}}) if natural.
-3. Do NOT mention specific device names (e.g. Redmi, Galaxy, Pixel), device models, Android OS versions, app version numbers, or build numbers in the response text.
-4. Keep the reply concise, professional, warm, and helpful (typically 2-4 sentences max, ideal for Play Store developer reply limits).
-5. Do NOT include markdown headers or bullet points; write in natural paragraph text for a Play Store response.
-6. If the user reports bugs, lag, or performance issues while running an older app version than the latest available release in patch notes, explicitly advise them to update their app to the latest release on Google Play.
-
-Generate the developer response now:`;
-
-const PLACEHOLDERS = [
-  { name: '{{authorName}}', desc: 'Reviewer name' },
-  { name: '{{rating}}', desc: 'Star rating (1-5)' },
-  { name: '{{reviewText}}', desc: 'Review text body' },
-  { name: '{{replyTone}}', desc: 'Selected reply tone' },
-  { name: '{{deviceName}}', desc: 'Device model' },
-  { name: '{{deviceLanguage}}', desc: 'Device language' },
-  { name: '{{appVersionName}}', desc: 'User app version' },
-  { name: '{{appVersionCode}}', desc: 'User build code' },
-  { name: '{{latestAppVersionName}}', desc: 'Latest release version' },
-  { name: '{{latestAppVersionCode}}', desc: 'Latest build code' },
-  { name: '{{androidVersion}}', desc: 'Android OS / SDK' },
-  { name: '{{activePatchNotesText}}', desc: 'Changelogs & fixes' },
-];
-
 interface SettingsTabProps {
   config: PlayStoreConfig;
-  onUpdateConfig: (newConfig: Partial<PlayStoreConfig>) => void;
+  onUpdateConfig: (newConfig: Partial<PlayStoreConfig>) => boolean;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig }) => {
@@ -80,17 +31,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   const [storageBucketInput, setStorageBucketInput] = useState(config.storageBucketUri || '');
   const [customPromptInput, setCustomPromptInput] = useState(config.customSystemPrompt || '');
 
-  // Synchronize internal inputs if config prop is updated externally
-  React.useEffect(() => {
-    setApiKeyInput(config.geminiApiKey || '');
-    setModelInput(config.geminiModel || '');
-    setPackageNameInput(config.packageName || '');
-    setServiceAccountInput(config.serviceAccountJson || '');
-    setStorageBucketInput(config.storageBucketUri || '');
-    // react-doctor-disable-next-line react-doctor/no-derived-state
-    setCustomPromptInput(config.customSystemPrompt || '');
-  }, [config]);
-  
   const [showApiKey, setShowApiKey] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -103,11 +43,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
   const [detectStatus, setDetectStatus] = useState<string | null>(null);
 
   const handleFetchModels = async () => {
-    if (!apiKeyInput.trim()) {
-      setModelFetchStatus('Please enter your Gemini API Key first.');
-      return;
-    }
-
     setIsFetchingModels(true);
     setModelFetchStatus('Fetching live available models from Google AI Studio...');
 
@@ -127,7 +62,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       const data = await res.json();
       if (data.success && data.models && data.models.length > 0) {
         setFetchedModels(data.models);
-        if (!data.models.some((m: any) => m.name === modelInput)) {
+        if (!data.models.some((m: {name:string}) => m.name === modelInput)) {
           setModelInput(data.models[0].name);
         }
         setModelFetchStatus(`Successfully fetched ${data.models.length} active Gemini models!`);
@@ -143,7 +78,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateConfig({ 
+    const saved=onUpdateConfig({
       geminiApiKey: apiKeyInput,
       geminiModel: modelInput,
       packageName: packageNameInput,
@@ -151,16 +86,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       storageBucketUri: storageBucketInput,
       customSystemPrompt: customPromptInput
     });
-    setSavedSuccess(true);
+    setSavedSuccess(saved);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
   const handleDetectApps = async () => {
-    if (!serviceAccountInput.trim()) {
-      setDetectStatus('Please paste your Service Account JSON credentials first.');
-      return;
-    }
-
     setIsDetectingApps(true);
     setDetectStatus('Fetching authorized apps from Google Play Console...');
 
@@ -191,6 +121,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
     }
   };
 
+  const [connection,setConnection]=useState('')
+  async function checkAccess(bucket:boolean){
+    setConnection('Checking access…')
+    try{
+      const response=await fetch(bucket?'/api/fetch-bucket-reviews':'/api/fetch-reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({checkOnly:true,packageName:packageNameInput.trim(),serviceAccountJson:serviceAccountInput,storageBucketUri:storageBucketInput})})
+      const data=await response.json()
+      setConnection(response.ok&&data.success?(bucket?'Bucket listing verified':'Review access verified for '+packageNameInput):(data.error||'Connection failed')+(bucket?' Check the bucket URI and storage permissions.':' Check package name and Play Console permissions.'))
+    }catch{setConnection('Network error. Check your connection and retry.')}
+  }
   const hasCredentials = !!serviceAccountInput.trim();
   const hasGeminiKey = !!apiKeyInput.trim();
 
@@ -213,12 +152,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
         <div className="flex items-center flex-wrap gap-2 text-xs">
           <Badge variant="outline" className={`gap-1.5 px-3 py-1 font-medium ${hasCredentials ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>
             <ShieldCheck className="w-3.5 h-3.5" />
-            {hasCredentials ? 'Play API Ready' : 'API Json Missing'}
+            {hasCredentials ? 'Play JSON entered' : 'Server credentials or manual entry'}
           </Badge>
 
           <Badge variant="outline" className={`gap-1.5 px-3 py-1 font-medium ${hasGeminiKey ? 'bg-purple-500/10 text-purple-400 border-purple-500/30' : 'bg-slate-500/10 text-slate-400 border-slate-500/30'}`}>
             <Cpu className="w-3.5 h-3.5" />
-            {hasGeminiKey ? (modelInput || config.geminiModel || 'Gemini AI Active') : 'Smart Rule Engine'}
+            {hasGeminiKey ? (modelInput || config.geminiModel || 'Gemini key entered') : 'Server key or fallback'}
           </Badge>
 
           <Badge variant="outline" className="gap-1.5 bg-sky-500/10 text-sky-400 border-sky-500/30 px-3 py-1 font-mono text-[11px]">
@@ -229,6 +168,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
+        <div className="row">
+          <button className="control" type="button" disabled={connection==="Checking access…"} onClick={()=>checkAccess(false)}>Test Play access</button>
+          <button className="control" type="button" disabled={connection==="Checking access…"} onClick={()=>checkAccess(true)}>Test Cloud Storage</button>
+          <span role="status">{connection}</span>
+        </div>
         {/* Section 1: Play Console Credentials & App Package */}
         <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-colors duration-300 overflow-hidden shadow-xs">
           <div className="p-4 sm:p-5 bg-muted/30 border-b border-border/40 flex items-center gap-3.5">
@@ -270,7 +214,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ config, onUpdateConfig
                       <li>Go to <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google Cloud Console</a> and select your project.</li>
                       <li>Enable <strong>Google Play Android Developer API</strong> under <em>APIs & Services &gt; Library</em>.</li>
                       <li>Go to <em>APIs & Services &gt; Credentials</em>, click <strong>Create Credentials &gt; Service Account</strong>.</li>
-                      <li>Under the service account's <strong>Keys</strong> tab, click <strong>Add Key &gt; Create new key (JSON)</strong> and download the file.</li>
+                      <li>Under the service account&apos;s <strong>Keys</strong> tab, click <strong>Add Key &gt; Create new key (JSON)</strong> and download the file.</li>
                       <li>In <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="text-blue-500 underline font-medium">Google Play Console</a> under <strong>Users & permissions</strong>, invite the service account email with <strong>Reply to reviews</strong> permission.</li>
                       <li>Paste the downloaded JSON string into this field or set <code className="font-mono text-[11px] bg-muted px-1 rounded">GOOGLE_PLAY_SERVICE_ACCOUNT_JSON</code> in .env.local.</li>
                     </ol>

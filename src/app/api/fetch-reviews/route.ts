@@ -5,6 +5,7 @@ import { translateToEnglishFree } from '@/lib/translateService';
 interface FetchReviewsRequest {
   packageName: string;
   serviceAccountJson?: string;
+  checkOnly?:boolean;
   maxResults?: number;
 }
 
@@ -55,20 +56,21 @@ export async function POST(req: Request) {
     });
 
     // Fetch live reviews from Google Play Developer API with full page token pagination
-    let rawReviews: any[] = [];
+    let rawReviews: import('googleapis').androidpublisher_v3.Schema$Review[] = [];
     let pageToken: string | undefined = undefined;
     const targetMaxResults = maxResults || 1000;
 
     do {
-      const response: any = await androidpublisher.reviews.list({
+      const response: {data: import('googleapis').androidpublisher_v3.Schema$ReviewsListResponse} = await androidpublisher.reviews.list({
         packageName,
-        maxResults: 100,
+        maxResults: body.checkOnly?1:100,
         token: pageToken,
       });
 
+      if(body.checkOnly)return NextResponse.json({success:true});
       const pageItems = response.data.reviews || [];
       rawReviews = rawReviews.concat(pageItems);
-      pageToken = response.data.tokenPagination?.nextPageToken;
+      pageToken = response.data.tokenPagination?.nextPageToken ?? undefined;
 
       // Limit safety cap (up to targetMaxResults or 5000 max)
       if (rawReviews.length >= Math.min(targetMaxResults, 5000)) break;
@@ -78,32 +80,32 @@ export async function POST(req: Request) {
     const reviews = await Promise.all(
       rawReviews.map(async (item) => {
         const userComment = item.comments?.[0]?.userComment;
-        const developerCommentObj = item.comments?.[1]?.developerComment || item.comments?.find((c: any) => c.developerComment)?.developerComment;
+        const developerCommentObj = item.comments?.[1]?.developerComment || item.comments?.find((c) => c.developerComment)?.developerComment;
         const developerCommentText = typeof developerCommentObj === 'string' ? developerCommentObj : developerCommentObj?.text;
 
         const deviceMetadata = userComment?.deviceMetadata;
-        const appVersionName = userComment?.appVersionName || '1.0.2';
-        const appVersionCode = userComment?.appVersionCode || 3;
+        const appVersionName = userComment?.appVersionName || 'Unknown';
+        const appVersionCode = userComment?.appVersionCode || 0;
 
         // Extract device details if provided by Play Store API
-        const deviceName = (deviceMetadata as any)?.productName 
-          ? `${(deviceMetadata as any)?.manufacturer || ''} ${(deviceMetadata as any)?.productName}`.trim()
+        const deviceName = deviceMetadata?.productName
+          ? `${deviceMetadata?.manufacturer || ''} ${deviceMetadata?.productName}`.trim()
           : 'Android Device (Google Play)';
-        
-        const sdkVer = (deviceMetadata as any)?.androidSdkVersion || (deviceMetadata as any)?.glEsVersion;
+
+        const sdkVer = userComment?.androidOsVersion;
         const androidVersion = sdkVer
           ? `Android SDK ${sdkVer}`
-          : 'Android 16 (SDK 36)';
+          : 'Android version unknown';
 
         const isAlreadyReplied = !!developerCommentObj || !!developerCommentText;
-        const rawAuthor = item.authorName || (userComment as any)?.authorName || '';
+        const rawAuthor = item.authorName || '';
         const authorName = (rawAuthor && !/^[a-z]{2}(-[a-z0-9]{2,4})?$/i.test(rawAuthor.trim()) && !rawAuthor.startsWith('com.')) ? rawAuthor.trim() : 'Google Play User';
         const reviewerLanguage = userComment?.reviewerLanguage || 'English';
 
         // Extract Google Play Console's official free auto-translation fields
         // When Google Play translates a review, userComment.originalText is populated with the native text,
         // and userComment.text contains Google's official free English translation.
-        const originalTextFromPlay = (userComment as any)?.originalText;
+        const originalTextFromPlay = userComment?.originalText;
         let reviewText = userComment?.text || '';
         let translatedText: string | undefined = undefined;
         let originalLanguage: string | undefined = undefined;
@@ -127,8 +129,8 @@ export async function POST(req: Request) {
                   originalLanguage = transResult.detectedLanguage;
                 }
               }
-            } catch (freeErr) {
-              console.warn('Free translation error in live reviews:', freeErr);
+            } catch {
+
             }
           }
         }
@@ -157,7 +159,7 @@ export async function POST(req: Request) {
           status: (isAlreadyReplied || !!developerCommentText) ? 'REPLIED' : 'PENDING',
           pushedReply: (developerCommentObj || developerCommentText) ? {
             text: developerCommentText || (typeof developerCommentObj === 'string' ? developerCommentObj : ''),
-            pushedAt: (typeof developerCommentObj === 'object' && developerCommentObj?.lastModified?.seconds) 
+            pushedAt: (typeof developerCommentObj === 'object' && developerCommentObj?.lastModified?.seconds)
               ? new Date(Number(developerCommentObj.lastModified.seconds) * 1000).toISOString()
               : new Date().toISOString(),
             pushedBy: 'Google Play Console'
@@ -174,13 +176,13 @@ export async function POST(req: Request) {
       fetchedAt: new Date().toISOString()
     });
 
-  } catch (error: any) {
-    console.error('Failed to fetch live reviews via Google Play Developer API:', error);
+  } catch {
+
     return NextResponse.json(
-      { 
-        success: false, 
-        error: error?.message || 'Failed to fetch reviews from Google Play Developer API.',
-        details: error?.response?.data || undefined
+      {
+        success: false,
+        error: 'Failed to fetch reviews from Google Play Developer API.',
+
       },
       { status: 500 }
     );
