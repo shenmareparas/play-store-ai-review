@@ -1,353 +1,229 @@
-"use client";
-import { useState, useEffect, useSyncExternalStore } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import Image from "next/image";
 import {
-  ChartColumn,
-  LayoutDashboard,
+  ArrowRight,
+  ArrowUpRight,
+  ChartNoAxesColumn,
+  Check,
   Inbox,
-  Settings,
   Layers,
-  PanelLeft,
-  RefreshCw,
-  Upload,
-  CloudDownload,
   MessageSquareText,
-  X,
+  Send,
+  Sparkles,
 } from "lucide-react";
-import { SettingsTab } from "@/components/SettingsTab";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { PatchNotesManager } from "@/components/PatchNotesManager";
-import { usePlayStoreActions } from "@/hooks/usePlayStoreActions";
-import { initialConfig, useWorkspace } from "@/hooks/useWorkspace";
-import {
-  PlayStoreConfig,
-  PLAYSTORE_STORAGE_KEYS as K,
-} from "@/types/playstore";
-import { ReviewInbox } from "@/components/ReviewInbox";
-import { Insights } from "@/components/Insights";
-import "./workspace.css";
-const tabs = ["Overview", "Reviews", "Analytics", "Release notes", "Settings"];
-const icons = [LayoutDashboard, Inbox, ChartColumn, Layers, Settings];
-const subscribe = () => () => {};
-export default function Home() {
-  const ready = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-  return ready ? <ConsoleApp /> : null;
-}
-function ConsoleApp() {
-  const [config, setConfig] = useState(initialConfig);
-  const [tab, go] = useState(1);
-  const [toast, showToast] = useState("");
-  function save(values: Partial<PlayStoreConfig>) {
-    const next = { ...config, ...values };
-    try {
-      next.packageName = next.packageName.trim();
-      if (
-        !config.packageName &&
-        next.packageName &&
-        !localStorage.getItem("reviews:v2:" + next.packageName)
-      ) {
-        const rows = localStorage.getItem("reviews:v2:");
-        if (
-          rows &&
-          rows !== "[]" &&
-          confirm(
-            "Copy these unassigned reviews to " +
-              next.packageName +
-              "? Only continue if they belong to this app.",
-          )
-        ) {
-          localStorage.setItem("reviews:v2:" + next.packageName, rows);
-        }
-      }
-      localStorage.setItem(K.CONFIG, JSON.stringify(next));
-      setConfig(next);
-      showToast("Settings saved");
-      return true;
-    } catch {
-      showToast("Storage full. Settings could not be saved.");
-      return false;
-    }
-  }
+import { site, title, description } from "@/lib/site";
+import "./home.css";
+
+export const metadata: Metadata = {
+  metadataBase: site ? new URL(site) : undefined,
+  title,
+  description,
+  alternates: site ? { canonical: "/" } : undefined,
+  openGraph: {
+    type: "website",
+    siteName: "Review Desk",
+    title,
+    description,
+    url: site,
+    images: site ? ["/social.png"] : undefined,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: site ? ["/social.png"] : undefined,
+  },
+};
+const features = [
+  [
+    Inbox,
+    "One review inbox",
+    "Sync recent Google Play reviews or bring in historical CSV reports. Filter by star rating, language, app version and reply status.",
+  ],
+  [
+    MessageSquareText,
+    "Replies in context",
+    "Give Gemini your release notes and a few words of direction. Rewrite a draft, edit it yourself and approve each public response.",
+  ],
+  [
+    ChartNoAxesColumn,
+    "Feedback by release",
+    "Compare ratings across versions and devices. Explore recurring complaints with optional AI summaries or export the data as CSV.",
+  ],
+] as const;
+const questions = [
+  [
+    "Can I try it without connecting Google Play?",
+    "Yes. Open the console and import a Play Console review CSV. You can explore ratings and write drafts without connecting to Google Play.",
+  ],
+  [
+    "Does AI post replies automatically?",
+    "No. Gemini can draft several replies at once. You review each reply and confirm before it goes public. Publishing requires Google Play permissions and an official review ID.",
+  ],
+  [
+    "Where is my data stored?",
+    "Reviews, drafts and release notes are saved in this browser by app package. Requests use the app server and relevant Google services. Use a trusted private deployment and server credentials for live work.",
+  ],
+  [
+    "What do I need for AI replies?",
+    "Configure a Gemini API key in your deployment or in Settings. You can also write replies manually. Google API usage limits and charges may apply.",
+  ],
+];
+function Brand() {
   return (
-    <Workspace
-      key={config.packageName}
-      {...{ config, tab, go, toast, showToast, save }}
-    />
+    <Link className="wordmark" href="/">
+      <Image src="/review-desk.svg" alt="" width={38} height={38} unoptimized />
+      Review Desk
+    </Link>
   );
 }
-function Workspace({
-  config,
-  tab,
-  go,
-  toast,
-  showToast,
-  save,
-}: {
-  config: PlayStoreConfig;
-  tab: number;
-  go: (tab: number) => void;
-  toast: string;
-  showToast: (s: string) => void;
-  save: (v: Partial<PlayStoreConfig>) => boolean;
-}) {
-  const { reviews, notes, setNotes, mergeReviews, change, sync, error } =
-    useWorkspace(config.packageName);
-  const [small, toggle] = useState(false);
-  const [view, setView] = useState("All");
-  const [query, search] = useState("");
-  const [compare, compareWith] = useState<string[]>([]);
-  const [revision, reset] = useState(0);
-  const actions = usePlayStoreActions({
-    config,
-    mergeReviews,
-    updateAndSavePatchNotes: (incoming) =>
-      setNotes((old) => [
-        ...old,
-        ...incoming.filter(
-          (n) =>
-            !old.some((o) => o.id === n.id || o.versionCode === n.versionCode),
-        ),
-      ]),
-    setActiveTab: () => go(4),
-    showToast,
-  });
-  const { handleFetchLiveReviews, handleFetchLivePatchNotes } = actions;
-  useEffect(() => {
-    if (config.packageName && config.serviceAccountJson) {
-      void handleFetchLiveReviews();
-      void handleFetchLivePatchNotes();
-    }
-    // Fetch once per package or credential change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.packageName, config.serviceAccountJson]);
-  const open = (filter: string) => {
-    setView(filter);
-    reset((n) => n + 1);
-    go(1);
-  };
-  const pending = reviews.filter(
-    (r) => r.status === "PENDING" || r.status === "APPROVED",
-  ).length;
+function Launch() {
   return (
-    <div className={"desk " + (small ? "mini" : "")}>
-      <aside>
-        <div className="brand">
-          <MessageSquareText />
-          <strong>Review desk</strong>
-        </div>
-        <nav>
-          {tabs.map((label, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={label}
-                title={label}
-                aria-current={tab === i ? "page" : undefined}
-                onClick={() => go(i)}
-              >
-                <Icon />
-                <span>{label}</span>
-                {i === 1 && pending > 0 && <small>{pending}</small>}
-              </button>
-            );
-          })}
-        </nav>
-        <button
-          className="collapseNav"
-          onClick={() => toggle(!small)}
-          aria-label="Toggle sidebar"
-        >
-          <PanelLeft />
-          <span>Collapse</span>
-        </button>
-      </aside>
-      <main>
-        <header>
+    <Link className="launch" href="/console" prefetch={false}>
+      Open console <ArrowRight size={17} />
+    </Link>
+  );
+}
+function Example() {
+  return (
+    <figure aria-label="Example review and draft reply" className="example">
+      <div className="sampletop">
+        <span>
+          <Inbox size={18} />
+          Review inbox
+        </span>
+        <small>Example</small>
+      </div>
+      <div className="reviewpaper">
+        <div className="person">
+          <b>M</b>
           <div>
-            <small>{config.packageName || "Google Play"}</small>
-            <h1>{tabs[tab]}</h1>
+            <strong>Maya Patel</strong>
+            <div aria-label="Four out of five stars" className="rating">
+              ★★★★<span>★</span>
+            </div>
           </div>
-          <div className="row">
-            {tab < 3 && (
-              <>
-                <label className="control">
-                  <Upload /> Import CSV
-                  <input
-                    className="sr-only"
-                    type="file"
-                    accept=".csv"
-                    onChange={actions.handleCsvFileUpload}
-                  />
-                </label>
-                <button
-                  className="control"
-                  disabled={actions.isFetchingBucket}
-                  onClick={actions.handleFetchBucketReviews}
-                >
-                  <CloudDownload />
-                  {actions.isFetchingBucket ? "Syncing…" : "Cloud sync"}
-                </button>
-                <button
-                  className="control primaryAction"
-                  disabled={actions.isFetchingLive}
-                  onClick={() =>
-                    config.packageName ? handleFetchLiveReviews() : go(4)
-                  }
-                >
-                  <RefreshCw />
-                  {actions.isFetchingLive ? "Syncing…" : "Sync reviews"}
-                </button>
-              </>
-            )}
-            <ThemeToggle />
+          <small>v2.4.0</small>
+        </div>
+        <p>
+          The new map is so much easier to use! Can I save a route for offline
+          hikes?
+        </p>
+      </div>
+      <div className="replypaper">
+        <strong>
+          <Sparkles size={16} /> Suggested reply
+        </strong>
+        <p>
+          Thanks, Maya! Tap the bookmark on a route, then choose Download.
+          You’ll find it under Saved even when you’re offline.
+        </p>
+        <div>
+          <small>
+            <Check size={15} /> Draft saved
+          </small>
+          <span>
+            <Send size={14} /> Review reply
+          </span>
+        </div>
+      </div>
+    </figure>
+  );
+}
+export default function Home() {
+  return (
+    <div className="landing">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            name: "Review Desk",
+            url: site,
+            description,
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "Web",
+            featureList: features.map((f) => f[1]),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
+      <header>
+        <Brand />
+        <nav>
+          <a href="#workflow">How it works</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <Launch />
+      </header>
+      <main>
+        <section className="intro">
+          <div className="pitch">
+            <div className="eyebrow">
+              <span /> For Android app teams
+            </div>
+            <h1>
+              Google Play reviews.
+              <br />
+              <em>Thoughtful replies.</em>
+            </h1>
+            <p>
+              Find the reviews that need you, draft a response with Gemini and
+              publish it to Google Play. You have the final say on every reply.
+            </p>
+            <div className="actions">
+              <Launch />
+              <a href="#workflow">
+                How it works <ArrowUpRight size={16} />
+              </a>
+            </div>
           </div>
-        </header>
-        {error && (
-          <p role="alert">
-            Browser storage full. Changes are only in memory. Export before
-            leaving.
-          </p>
-        )}
-        {actions.syncStatus && <p role="status">{actions.syncStatus}</p>}
-        {tab < 3 && (
-          <div className="sources">
-            {Object.entries(sync).map(([source, date]) => (
-              <small key={source}>
-                {source} · {new Date(date).toLocaleString()}
-              </small>
+          <div className="stage">
+            <Example />
+          </div>
+        </section>
+        <section id="workflow">
+          <div className="eyebrow">How it works</div>
+          <h2>From first rating to final reply.</h2>
+          <div className="steps">
+            {features.map(([Icon, label, body]) => (
+              <article key={label}>
+                <Icon size={25} />
+                <h3>{label}</h3>
+                <p>{body}</p>
+              </article>
             ))}
           </div>
-        )}
-        {tab === 1 && !reviews.length && (
-          <section className="welcome panel">
-            <Inbox size={38} />
-            <h2>Bring your reviews into one inbox</h2>
+        </section>
+        <section className="start">
+          <div>
+            <Layers />
+            <h2>Start with a single CSV.</h2>
             <p>
-              Connect Google Play for recent reviews or import a CSV report for
-              historical feedback.
+              Import a review report from Play Console. Connect your app when
+              you’re ready to sync and publish.
             </p>
-            <button className="control primaryAction" onClick={() => go(4)}>
-              Set up integrations
-            </button>
-          </section>
-        )}
-        <div hidden={tab !== 1 || !reviews.length}>
-          <ReviewInbox
-            key={revision}
-            {...{ config, reviews, change, view, setView, showToast }}
-            notes={notes.filter((n) => !n.excluded)}
-          />
-        </div>
-        {(tab === 0 || tab === 2) && (
-          <Insights {...{ reviews, config, open }} analytics={tab === 2} />
-        )}
-        {tab === 3 && (
-          <>
-            <input
-              className="control mb-4"
-              placeholder="Search releases"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            {notes.length >= 2 && (
-              <div className="row mb-4">
-                Compare versions
-                {[0, 1].map((i) => (
-                  <select
-                    className="control"
-                    aria-label={"Version " + (i + 1)}
-                    key={i}
-                    value={compare[i] || ""}
-                    onChange={(e) => {
-                      const next = [...compare];
-                      next[i] = e.target.value;
-                      compareWith(next);
-                    }}
-                  >
-                    <option value="">Choose release</option>
-                    {notes.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.versionName} ({n.versionCode})
-                      </option>
-                    ))}
-                  </select>
-                ))}
-                <button onClick={() => compareWith([])}>Clear</button>
-              </div>
-            )}
-            <PatchNotesManager
-              patchNotes={notes.filter((n) =>
-                compare.filter(Boolean).length
-                  ? compare.includes(n.id)
-                  : JSON.stringify(n)
-                      .toLowerCase()
-                      .includes(query.toLowerCase()),
-              )}
-              onAddPatchNote={(note) =>
-                setNotes((old) => [
-                  note,
-                  ...old.filter((n) => n.id !== note.id),
-                ])
-              }
-              onDeletePatchNote={(id) =>
-                setNotes((old) => old.filter((n) => n.id !== id))
-              }
-              onFetchLivePatchNotes={handleFetchLivePatchNotes}
-              isFetchingPatchNotes={actions.isFetchingPatchNotes}
-            />
-          </>
-        )}
-        {tab === 4 && (
-          <>
-            <section className="panel mb-5">
-              <h2>Connect your workspace</h2>
-              <p>
-                1. Detect apps or enter a package. 2. Discover Gemini models. 3.
-                Optionally add a bucket for historical reports. Save, then sync
-                reviews to verify access.
-              </p>
-              <p>
-                Prefer server environment credentials. Keys entered here are
-                stored in this browser.
-              </p>
-              <div className="row">
-                Appearance <ThemeToggle /> Reply tone{" "}
-                <select
-                  aria-label="Reply tone"
-                  className="control"
-                  value={config.replyTone}
-                  onChange={(e) =>
-                    save({
-                      replyTone: e.target.value as PlayStoreConfig["replyTone"],
-                    })
-                  }
-                >
-                  {[
-                    "Professional",
-                    "Empathetic & Friendly",
-                    "Concise & Direct",
-                    "Technical Support",
-                  ].map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-            </section>
-            <SettingsTab config={config} onUpdateConfig={save} />
-          </>
-        )}
+          </div>
+          <Launch />
+        </section>
+        <section id="faq">
+          <h2>Common questions</h2>
+          <div>
+            {questions.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
-      {toast && (
-        <div role="status" className="notice">
-          {toast}
-          <button aria-label="Dismiss message" onClick={() => showToast("")}>
-            <X />
-          </button>
-        </div>
-      )}
+      <footer>
+        <Brand />
+        <span>Independent software for Android developers.</span>
+        <a href="#workflow">How it works ↑</a>
+      </footer>
     </div>
   );
 }

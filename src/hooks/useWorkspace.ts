@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   PLAYSTORE_STORAGE_KEYS as K,
   PlayStoreConfig,
@@ -58,17 +58,10 @@ export function useWorkspace(pkg: string) {
   const [sync, setSync] = useState<Record<string, string>>(() =>
     read(key + ":sync", {}),
   );
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(reviews));
-      localStorage.setItem(key + ":notes", JSON.stringify(notes));
-      localStorage.setItem(key + ":sync", JSON.stringify(sync));
-      queueMicrotask(() => setError(false));
-    } catch {
-      queueMicrotask(() => setError(true));
-    }
-  }, [key, reviews, notes, sync]);
+  const reviewError = useSave(key, reviews, 300);
+  const notesError = useSave(key + ":notes", notes);
+  const syncError = useSave(key + ":sync", sync);
+  const error = reviewError || notesError || syncError;
   function mergeReviews(rows: Review[], source: Review["source"]) {
     setReviews((prev) =>
       deduplicateReviews(
@@ -94,4 +87,39 @@ export async function request(route: string, body: object) {
   if (!res.ok || data.success === false)
     throw Error(data.error || "Request failed. Check your settings and retry.");
   return data;
+}
+
+// Collapse typing bursts into one snapshot, flushing before navigation or package changes.
+function useSave(key: string, value: unknown, delay = 0) {
+  const [failed, setFailed] = useState(false);
+  const pending = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const flush = () => pending.current?.();
+    const visibility = () => {
+      if (document.hidden) flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      flush();
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
+  useEffect(() => {
+    function save() {
+      if (pending.current !== save) return;
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        pending.current = null;
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    }
+    pending.current = save;
+    const timer = window.setTimeout(save, delay);
+    return () => window.clearTimeout(timer);
+  }, [key, value, delay]);
+  return failed;
 }

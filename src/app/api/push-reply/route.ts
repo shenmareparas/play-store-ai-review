@@ -107,13 +107,10 @@ export async function POST(req: Request) {
         "Successfully pushed developer reply to Google Play Store console!",
     });
   } catch {
-
     return NextResponse.json(
       {
         success: false,
-        error:
-          "Failed to push reply to Google Play Store API.",
-
+        error: "Failed to push reply to Google Play Store API.",
       },
       { status: 500 },
     );

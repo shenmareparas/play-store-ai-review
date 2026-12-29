@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server';
-import { google } from 'googleapis';
+import { NextResponse } from "next/server";
+import { google } from "googleapis";
 
 interface ListAppsRequest {
   serviceAccountJson?: string;
@@ -10,33 +10,36 @@ export async function POST(req: Request) {
     const body: ListAppsRequest = await req.json();
     const { serviceAccountJson } = body;
 
-    const credsJson = serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const credsJson =
+      serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
 
     if (!credsJson) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Service Account JSON is required to fetch apps from your Google Play Console.',
-          isCredentialError: true
+          error:
+            "Service Account JSON is required to fetch apps from your Google Play Console.",
+          isCredentialError: true,
         },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     let credentials;
     try {
-      credentials = typeof credsJson === 'string' ? JSON.parse(credsJson) : credsJson;
+      credentials =
+        typeof credsJson === "string" ? JSON.parse(credsJson) : credsJson;
     } catch {
       return NextResponse.json(
-        { success: false, error: 'Invalid Service Account JSON format.' },
-        { status: 400 }
+        { success: false, error: "Invalid Service Account JSON format." },
+        { status: 400 },
       );
     }
 
     // Authenticate with Google Play Developer API
     const auth = new google.auth.GoogleAuth({
       credentials,
-      scopes: ['https://www.googleapis.com/auth/androidpublisher'],
+      scopes: ["https://www.googleapis.com/auth/androidpublisher"],
     });
 
     // Query Google Play Developer API publisher / applications list
@@ -46,9 +49,11 @@ export async function POST(req: Request) {
     try {
       // Query Google Play Developer API for authorized applications
       const client = await auth.getClient();
-      const res = await client.request<{applications?: {packageName:string,title?:string}[]}>({
-        url: 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications'
-      }).catch(() => null);
+      const res = await client
+        .request<{ applications?: { packageName: string; title?: string }[] }>({
+          url: "https://androidpublisher.googleapis.com/androidpublisher/v3/applications",
+        })
+        .catch(() => null);
 
       if (res && res.data?.applications) {
         const apps = res.data.applications || [];
@@ -56,31 +61,26 @@ export async function POST(req: Request) {
           if (app.packageName) {
             appsList.push({
               packageName: app.packageName,
-              title: app.title || app.packageName
+              title: app.title || app.packageName,
             });
           }
         });
       }
-    } catch {
-
-    }
+    } catch {}
 
     return NextResponse.json({
       success: true,
       count: appsList.length,
       apps: appsList,
-      fetchedAt: new Date().toISOString()
+      fetchedAt: new Date().toISOString(),
     });
-
   } catch {
-
     return NextResponse.json(
-      { 
-        success: false, 
-        error: 'Failed to list apps from Google Play Console.',
-
+      {
+        success: false,
+        error: "Failed to list apps from Google Play Console.",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

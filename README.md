@@ -1,8 +1,8 @@
-# Google Play Store AI Review & Direct Reply Manager
+# Review Desk for Google Play
 
 A Next.js console for Android developer relations teams: fetch live Google Play reviews, sync full historical CSV reports from Cloud Storage, generate contextual Gemini AI developer replies with custom system prompts & per-review instructions ("Instruct AI"), and push approved responses straight back to Play Console.
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js) ![React](https://img.shields.io/badge/React-19-sky?style=flat-square&logo=react) ![Bun](https://img.shields.io/badge/Bun-v1.3+-amber?style=flat-square&logo=bun) ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-sky?style=flat-square&logo=tailwindcss) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-Base%20UI-slate?style=flat-square) ![Gemini](https://img.shields.io/badge/Gemini_AI-Dynamic_Models-purple?style=flat-square&logo=google) ![Google Play](https://img.shields.io/badge/Google_Play_Developer_API-v3-green?style=flat-square&logo=googleplay)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js) ![React](https://img.shields.io/badge/React-19-sky?style=flat-square&logo=react) ![Bun](https://img.shields.io/badge/Bun-v1.5+-amber?style=flat-square&logo=bun) ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-sky?style=flat-square&logo=tailwindcss) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-Base%20UI-slate?style=flat-square) ![Gemini](https://img.shields.io/badge/Gemini_AI-Dynamic_Models-purple?style=flat-square&logo=google) ![Google Play](https://img.shields.io/badge/Google_Play_Developer_API-v3-green?style=flat-square&logo=googleplay)
 
 ---
 
@@ -17,27 +17,33 @@ A Next.js console for Android developer relations teams: fetch live Google Play 
 
 ## Checks
 
-Run `node tests/merge.test.mjs` on Node 24 to test sync behavior. Run `npm run lint` and `npm run build` before deployment.
+Use `bun run check` for formatting checks, native lint, Next.js ESLint rules, type checking and unit tests. GitHub Actions runs the same checks and builds on pull requests and pushes to main. TypeScript 6 is retained because typescript-eslint currently rejects TypeScript 7.
+
+## Deployment
+
+The public product page lives at `/` and the workspace at `/console`. Set `SITE_URL` to the absolute public origin before building. Vercel deployments can also use `VERCEL_PROJECT_PRODUCTION_URL`. Without either setting, canonical and social image URLs are omitted and the sitemap has no entries.
+
+Keep `/console` and `/api/*` behind deployment access controls if you configure server credentials. Search indexing rules do not restrict access.
 
 ## Quick Start
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) (v1.0+) installed
+- [Bun](https://bun.sh) 1.5.0 and Node.js 24 installed
 
 ### Installation
 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/your-username/play-store-ai-review.git
+   git clone https://github.com/shenmareparas/play-store-ai-review.git
    cd play-store-ai-review
    ```
 
 2. Install dependencies:
 
    ```bash
-   bun install
+   bun install --frozen-lockfile
    ```
 
 3. (Optional) Create `.env.local` (or copy `.env.example`):
@@ -66,7 +72,12 @@ Run `node tests/merge.test.mjs` on Node 24 to test sync behavior. Run `npm run l
 | `bun dev`                     | Development server                             |
 | `bun run build`               | Production build                               |
 | `bun start`                   | Serve production build                         |
-| `bun run lint`                | ESLint                                         |
+| `bun fmt` | Format source and tests |
+| `bun run fmt:check` | Verify formatting without edits |
+| `bun lint` | Native Bun lint |
+| `bun run lint:next` | ESLint with Next.js rules |
+| `bun test` | Offline unit and API validation tests |
+| `bun run check` | All checks before build |
 | `bunx react-doctor@latest .`  | React codebase health & architecture scan      |
 
 ---

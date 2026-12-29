@@ -1,32 +1,26 @@
-import type { Metadata } from "next";
 import "./globals.css";
-import { ThemeProvider } from "@/components/theme-provider";
-
-export const metadata: Metadata = {
-  title: "Play Store AI Review & Reply Console",
-  description:
-    "Manage Google Play Store reviews, contextual device metadata, release patch notes, and direct AI reply pushes.",
-};
-
+export const metadata = { icons: { icon: "/review-desk.svg" } };
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
+}) {
   return (
     <html lang="en" suppressHydrationWarning className="h-full antialiased">
+      <head>
+        <link
+          rel="preload"
+          href="/inter.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body
         suppressHydrationWarning
-        className="min-h-full flex flex-col font-sans bg-background text-foreground transition-colors duration-200"
+        className="min-h-full flex flex-col font-sans bg-background text-foreground"
       >
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          {children}
-        </ThemeProvider>
+        {children}
       </body>
     </html>
   );

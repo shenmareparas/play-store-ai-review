@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useMemo, useDeferredValue, useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
   ChevronRight,
@@ -63,28 +63,37 @@ export function ReviewInbox({
   const [busy, lock] = useState("");
   const [directions, instruct] = useState<Record<string, string>>({});
   const root = useRef<HTMLDivElement>(null);
-  const rows = reviews
-    .filter(
-      (r) =>
-        matches(r, view) &&
-        (!f.rating || r.rating === +f.rating) &&
-        (!f.version || r.metadata.appVersionName === f.version) &&
-        (!f.language || r.metadata.deviceLanguage === f.language) &&
-        (!f.from || r.reviewDate.slice(0, 10) >= f.from) &&
-        (!f.to || r.reviewDate.slice(0, 10) <= f.to) &&
-        [r.authorName, r.reviewText, r.translatedText]
-          .join(" ")
-          .toLowerCase()
-          .includes(f.search.toLowerCase()),
-    )
-    .sort((a, b) =>
-      f.sort === "Lowest"
-        ? a.rating - b.rating
-        : f.sort === "Highest"
-          ? b.rating - a.rating
-          : (f.sort === "Newest" ? -1 : 1) *
-            a.reviewDate.localeCompare(b.reviewDate),
-    );
+  const filters = useDeferredValue(f);
+  const query = filters.search.trim().toLowerCase();
+  const rows = useMemo(
+    () =>
+      reviews
+        .filter(
+          (r) =>
+            matches(r, view) &&
+            (!filters.rating || r.rating === +filters.rating) &&
+            (!filters.version ||
+              r.metadata.appVersionName === filters.version) &&
+            (!filters.language ||
+              r.metadata.deviceLanguage === filters.language) &&
+            (!filters.from || r.reviewDate.slice(0, 10) >= filters.from) &&
+            (!filters.to || r.reviewDate.slice(0, 10) <= filters.to) &&
+            (!query ||
+              [r.authorName, r.reviewText, r.translatedText]
+                .join(" ")
+                .toLowerCase()
+                .includes(query)),
+        )
+        .sort((a, b) =>
+          filters.sort === "Lowest"
+            ? a.rating - b.rating
+            : filters.sort === "Highest"
+              ? b.rating - a.rating
+              : (filters.sort === "Newest" ? -1 : 1) *
+                a.reviewDate.localeCompare(b.reviewDate),
+        ),
+    [reviews, view, filters, query],
+  );
   const current = Math.max(0, Math.min(page, Math.ceil(rows.length / 40) - 1));
   const visible = rows.slice(current * 40, current * 40 + 40);
   const r = visible.find((item) => item.id === id) ?? visible[0];
@@ -399,7 +408,7 @@ export function ReviewInbox({
               </button>
             </div>
           </div>
-          <article>
+          <article key={r.id}>
             <div className="row strip">
               <button className="back" onClick={() => focus("")}>
                 <ArrowLeft /> Inbox

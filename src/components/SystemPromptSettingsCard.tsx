@@ -1,8 +1,16 @@
-'use client';
+"use client";
 
-import React, { useRef, useState } from 'react';
-import { Sparkles, Terminal, RotateCcw, FileText, Plus, Check, CheckCircle2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import React, { useRef, useState } from "react";
+import {
+  Sparkles,
+  Terminal,
+  RotateCcw,
+  FileText,
+  Plus,
+  Check,
+  CheckCircle2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export const DEFAULT_PROMPT = `You are a professional Mobile App Support & Developer Relations representative responding to Google Play Store reviews for our Android Application.
 
@@ -33,18 +41,18 @@ INSTRUCTIONS FOR GENERATING THE RESPONSE:
 Generate the developer response now:`;
 
 const PLACEHOLDERS = [
-  { name: '{{authorName}}', desc: 'Reviewer name' },
-  { name: '{{rating}}', desc: 'Star rating (1-5)' },
-  { name: '{{reviewText}}', desc: 'Review text body' },
-  { name: '{{replyTone}}', desc: 'Selected reply tone' },
-  { name: '{{deviceName}}', desc: 'Device model' },
-  { name: '{{deviceLanguage}}', desc: 'Device language' },
-  { name: '{{appVersionName}}', desc: 'User app version' },
-  { name: '{{appVersionCode}}', desc: 'User build code' },
-  { name: '{{latestAppVersionName}}', desc: 'Latest release version' },
-  { name: '{{latestAppVersionCode}}', desc: 'Latest build code' },
-  { name: '{{androidVersion}}', desc: 'Android OS / SDK' },
-  { name: '{{activePatchNotesText}}', desc: 'Changelogs & fixes' },
+  { name: "{{authorName}}", desc: "Reviewer name" },
+  { name: "{{rating}}", desc: "Star rating (1-5)" },
+  { name: "{{reviewText}}", desc: "Review text body" },
+  { name: "{{replyTone}}", desc: "Selected reply tone" },
+  { name: "{{deviceName}}", desc: "Device model" },
+  { name: "{{deviceLanguage}}", desc: "Device language" },
+  { name: "{{appVersionName}}", desc: "User app version" },
+  { name: "{{appVersionCode}}", desc: "User build code" },
+  { name: "{{latestAppVersionName}}", desc: "Latest release version" },
+  { name: "{{latestAppVersionCode}}", desc: "Latest build code" },
+  { name: "{{androidVersion}}", desc: "Android OS / SDK" },
+  { name: "{{activePatchNotesText}}", desc: "Changelogs & fixes" },
 ];
 
 interface SystemPromptSettingsCardProps {
@@ -53,18 +61,18 @@ interface SystemPromptSettingsCardProps {
   savedSuccess: boolean;
 }
 
-export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> = ({
-  customPromptInput,
-  setCustomPromptInput,
-  savedSuccess
-}) => {
+export const SystemPromptSettingsCard: React.FC<
+  SystemPromptSettingsCardProps
+> = ({ customPromptInput, setCustomPromptInput, savedSuccess }) => {
   const [insertedNotice, setInsertedNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const handleInsertPlaceholder = (placeholderTag: string) => {
     const textarea = textareaRef.current;
     if (!textarea) {
-      setCustomPromptInput(prev => (prev ? `${prev} ${placeholderTag}` : placeholderTag));
+      setCustomPromptInput((prev) =>
+        prev ? `${prev} ${placeholderTag}` : placeholderTag,
+      );
       setInsertedNotice(`Inserted ${placeholderTag}`);
       setTimeout(() => setInsertedNotice(null), 2500);
       return;
@@ -83,7 +91,10 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
 
     setTimeout(() => {
       textarea.focus();
-      textarea.setSelectionRange(start + placeholderTag.length, start + placeholderTag.length);
+      textarea.setSelectionRange(
+        start + placeholderTag.length,
+        start + placeholderTag.length,
+      );
     }, 0);
   };
 
@@ -94,9 +105,16 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
           <Sparkles className="w-5 h-5" />
         </div>
         <div className="space-y-0.5">
-          <h3 className="text-sm font-bold text-foreground tracking-tight">Gemini AI System Prompt Configuration</h3>
+          <h3 className="text-sm font-bold text-foreground tracking-tight">
+            Gemini AI System Prompt Configuration
+          </h3>
           <p className="text-xs text-muted-foreground">
-            Customize the instruction prompt sent to Gemini for review responses, or set via <code className="font-mono text-[11px] bg-muted px-1 rounded">GEMINI_SYSTEM_PROMPT</code> in .env.local.
+            Customize the instruction prompt sent to Gemini for review
+            responses, or set via{" "}
+            <code className="font-mono text-[11px] bg-muted px-1 rounded">
+              GEMINI_SYSTEM_PROMPT
+            </code>{" "}
+            in .env.local.
           </p>
         </div>
       </div>
@@ -105,7 +123,10 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
         <div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <label htmlFor="system-prompt-textarea" className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
+              <label
+                htmlFor="system-prompt-textarea"
+                className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer"
+              >
                 <Terminal className="w-3.5 h-3.5 text-amber-400" />
                 AI System Prompt
               </label>
@@ -124,7 +145,8 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
               onClick={() => setCustomPromptInput(DEFAULT_PROMPT)}
               className="h-6 px-2 text-[11px] text-muted-foreground hover:text-amber-400 gap-1 font-medium"
             >
-              <RotateCcw className="w-3 h-3 text-amber-400" /> Reset to Default Prompt
+              <RotateCcw className="w-3 h-3 text-amber-400" /> Reset to Default
+              Prompt
             </Button>
           </div>
 
@@ -143,7 +165,8 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-sky-400" />
-                Available Placeholders (Click any tag to insert at cursor position):
+                Available Placeholders (Click any tag to insert at cursor
+                position):
               </div>
               <span className="text-[10px] text-muted-foreground font-mono">
                 {PLACEHOLDERS.length} Available Tokens
@@ -161,7 +184,9 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
                 >
                   <Plus className="w-3 h-3 text-sky-400 group-hover:scale-125 transition-transform" />
                   <span className="font-semibold">{tag.name}</span>
-                  <span className="text-[10px] opacity-70 font-sans">({tag.desc})</span>
+                  <span className="text-[10px] opacity-70 font-sans">
+                    ({tag.desc})
+                  </span>
                 </button>
               ))}
             </div>
@@ -173,7 +198,8 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
           <div className="flex items-center gap-2">
             {savedSuccess ? (
               <span className="text-xs text-emerald-400 flex items-center gap-1.5 font-medium animate-in fade-in duration-200">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" /> All Settings Saved & Persisted!
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" /> All
+                Settings Saved & Persisted!
               </span>
             ) : (
               <span className="text-[11px] text-muted-foreground font-mono">
@@ -182,7 +208,11 @@ export const SystemPromptSettingsCard: React.FC<SystemPromptSettingsCardProps> =
             )}
           </div>
 
-          <Button type="submit" size="sm" className="h-9 px-5 gap-2 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs">
+          <Button
+            type="submit"
+            size="sm"
+            className="h-9 px-5 gap-2 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
+          >
             <Check className="w-4 h-4" />
             Save Settings
           </Button>

@@ -136,9 +136,7 @@ export function usePlayStoreActions({
   // Fetch historical reviews directly from Google Cloud Storage bucket URI
   const handleFetchBucketReviews = async () => {
     if (!config.packageName) {
-      showToast(
-        "Set a package in Settings before syncing historical reviews.",
-      );
+      showToast("Set a package in Settings before syncing historical reviews.");
       setActiveTab("settings");
       return;
     }

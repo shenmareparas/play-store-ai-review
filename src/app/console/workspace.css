@@ -1,9 +1,3 @@
-@font-face {
-  font-family: Inter;
-  src: url(/inter.woff2);
-  font-weight: 100 900;
-  font-display: swap;
-}
 :root {
   --font-inter: Inter;
   --font-heading: Inter;
@@ -436,5 +430,68 @@
   }
   .desk .entry button {
     padding-block: 4px;
+  }
+}
+.deskLoading {
+  margin: auto;
+  padding: 3rem;
+  color: var(--muted-foreground);
+}
+.desk .brand img {
+  flex: none;
+}
+.desk .brand {
+  flex-wrap: nowrap;
+  padding-inline: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes desk-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .desk article,
+  .desk .notice,
+  .desk .charts,
+  .desk .metrics,
+  .desk .panel:not(.split),
+  .desk main > div:not([hidden]) > .views {
+    animation: desk-in 0.22s ease-out;
+  }
+  .desk button,
+  .desk .entry,
+  .desk .control {
+    transition:
+      background-color 0.16s,
+      color 0.16s,
+      transform 0.16s,
+      box-shadow 0.16s;
+  }
+  .desk button:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+  .desk .primaryAction:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px #126a5926;
+  }
+  .desk .bar i {
+    transform-origin: left;
+    animation: grow-bar 0.4s ease-out;
+  }
+  @keyframes grow-bar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk * {
+    transition: none !important;
+    animation: none !important;
   }
 }
