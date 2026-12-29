@@ -12,34 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export const DEFAULT_PROMPT = `You are a professional Mobile App Support & Developer Relations representative responding to Google Play Store reviews for our Android Application.
-
-CONTEXT & USER DETAILS:
-- User Name: {{authorName}}
-- User Rating: {{rating}} out of 5 Stars
-- User Review Content: "{{reviewText}}"
-
-USER DEVICE & ENVIRONMENT SPECIFICATIONS:
-- Device Model: {{deviceName}}
-- Device Language: {{deviceLanguage}}
-- Installed App Version Name: {{appVersionName}}
-- Installed App Version Code: {{appVersionCode}}
-- Latest Release App Version: {{latestAppVersionName}}
-- Android Operating System Version: {{androidVersion}}
-
-RECENT APP RELEASE NOTES & BUG FIX HISTORY:
-{{activePatchNotesText}}
-
-INSTRUCTIONS FOR GENERATING THE RESPONSE:
-1. Desired Tone: {{replyTone}}.
-2. Salutation / Name Greeting: If {{authorName}} is a specific personal name, address them politely (e.g. "Hi {{authorName}},"). However, if {{authorName}} is "Google Play User", empty, or generic/unknown, greet generally (e.g. "Hi,", "Hello,", or "Thank you for your feedback,") — NEVER say "Hi Google Play User" or include the phrase "Google Play User" anywhere in the response text.
-3. Do NOT mention specific device names (e.g. Redmi, Galaxy, Pixel), device models, Android OS versions, app version numbers, or build numbers in the response text.
-4. Keep the reply concise, professional, warm, and helpful (typically 2-4 sentences max, ideal for Play Store developer reply limits).
-5. Do NOT include markdown headers or bullet points; write in natural paragraph text for a Play Store response.
-6. If the user reports bugs, lag, or performance issues while running an older app version than the latest available release in patch notes, explicitly advise them to update their app to the latest release on Google Play.
-
-Generate the developer response now:`;
-
+import { DEFAULT_SYSTEM_PROMPT } from "@/features/reviews/default-reply-prompt";
 const PLACEHOLDERS = [
   { name: "{{authorName}}", desc: "Reviewer name" },
   { name: "{{rating}}", desc: "Star rating (1-5)" },
@@ -55,26 +28,42 @@ const PLACEHOLDERS = [
   { name: "{{activePatchNotesText}}", desc: "Changelogs & fixes" },
 ];
 
-interface SystemPromptSettingsCardProps {
+interface SystemPromptSettingsProps {
   customPromptInput: string;
   setCustomPromptInput: React.Dispatch<React.SetStateAction<string>>;
   savedSuccess: boolean;
 }
 
-export const SystemPromptSettingsCard: React.FC<
-  SystemPromptSettingsCardProps
-> = ({ customPromptInput, setCustomPromptInput, savedSuccess }) => {
+export const SystemPromptSettings: React.FC<SystemPromptSettingsProps> = ({
+  customPromptInput,
+  setCustomPromptInput,
+  savedSuccess,
+}) => {
   const [insertedNotice, setInsertedNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const cursorTimer = useRef<number | undefined>(undefined);
+  React.useEffect(
+    () => () => {
+      window.clearTimeout(noticeTimer.current);
+      window.clearTimeout(cursorTimer.current);
+    },
+    [],
+  );
   const handleInsertPlaceholder = (placeholderTag: string) => {
+    window.clearTimeout(noticeTimer.current);
+    window.clearTimeout(cursorTimer.current);
     const textarea = textareaRef.current;
     if (!textarea) {
       setCustomPromptInput((prev) =>
         prev ? `${prev} ${placeholderTag}` : placeholderTag,
       );
       setInsertedNotice(`Inserted ${placeholderTag}`);
-      setTimeout(() => setInsertedNotice(null), 2500);
+      noticeTimer.current = window.setTimeout(
+        () => setInsertedNotice(null),
+        2500,
+      );
       return;
     }
 
@@ -87,9 +76,12 @@ export const SystemPromptSettingsCard: React.FC<
 
     setCustomPromptInput(updated);
     setInsertedNotice(`Inserted ${placeholderTag}`);
-    setTimeout(() => setInsertedNotice(null), 2500);
+    noticeTimer.current = window.setTimeout(
+      () => setInsertedNotice(null),
+      2500,
+    );
 
-    setTimeout(() => {
+    cursorTimer.current = window.setTimeout(() => {
       textarea.focus();
       textarea.setSelectionRange(
         start + placeholderTag.length,
@@ -142,7 +134,7 @@ export const SystemPromptSettingsCard: React.FC<
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setCustomPromptInput(DEFAULT_PROMPT)}
+              onClick={() => setCustomPromptInput(DEFAULT_SYSTEM_PROMPT)}
               className="h-6 px-2 text-[11px] text-muted-foreground hover:text-warning gap-1 font-medium"
             >
               <RotateCcw className="w-3 h-3 text-warning" /> Reset to Default
@@ -156,7 +148,7 @@ export const SystemPromptSettingsCard: React.FC<
             rows={10}
             value={customPromptInput}
             onChange={(e) => setCustomPromptInput(e.target.value)}
-            placeholder={DEFAULT_PROMPT}
+            placeholder={DEFAULT_SYSTEM_PROMPT}
             className="w-full font-mono text-[11px] p-4 rounded-xl bg-background/80 border border-input text-foreground focus:outline-none focus:ring-1 focus:ring-ring leading-relaxed shadow-2xs"
           />
 

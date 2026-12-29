@@ -1,14 +1,12 @@
 "use client";
 import React, { useState } from "react";
 import { FileText, Plus, Trash2, Calendar } from "lucide-react";
-import { ReleasePatchNote } from "@/types/playstore";
+import { ReleasePatchNote } from "@/types/play-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-
-interface PatchNotesManagerProps {
+import { ReleaseNoteForm } from "./release-note-form";
+interface ReleaseNotesManagerProps {
   patchNotes: ReleasePatchNote[];
   onAddPatchNote: (note: ReleasePatchNote) => void;
   onDeletePatchNote: (id: string) => void;
@@ -16,7 +14,7 @@ interface PatchNotesManagerProps {
   isFetchingPatchNotes?: boolean;
 }
 
-export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
+export const ReleaseNotesManager: React.FC<ReleaseNotesManagerProps> = ({
   patchNotes,
   onAddPatchNote,
   onDeletePatchNote,
@@ -24,40 +22,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
   isFetchingPatchNotes = false,
 }) => {
   const [editing, setEditing] = useState<ReleasePatchNote>();
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [versionName, setVersionName] = useState("");
-  const [versionCode, setVersionCode] = useState(4);
-  const [title, setTitle] = useState("");
-  const [highlights, setHighlights] = useState("");
-  const [bugFixes, setBugFixes] = useState("");
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!versionName || !title) return;
-
-    const newNote: ReleasePatchNote = {
-      id: editing?.id ?? `patch-v${versionName}-${Date.now()}`,
-      versionName,
-      versionCode: Number(versionCode),
-      excluded: editing?.excluded,
-      releaseDate:
-        editing?.releaseDate ?? new Date().toISOString().split("T")[0],
-      title,
-      highlights: highlights.split("\n").filter(Boolean),
-      bugFixes: bugFixes.split("\n").filter(Boolean),
-      knownIssues: editing?.knownIssues ?? [],
-      status: editing?.status ?? "CURRENT",
-    };
-
-    onAddPatchNote(newNote);
-    setEditing(undefined);
-    setShowAddModal(false);
-    setVersionName("");
-    setTitle("");
-    setHighlights("");
-    setBugFixes("");
-  };
-
+  const [isEditorOpen, setEditorOpen] = useState(false);
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
       <div className="flex items-center justify-between">
@@ -88,11 +53,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
           <Button
             onClick={() => {
               setEditing(undefined);
-              setVersionName("");
-              setTitle("");
-              setHighlights("");
-              setBugFixes("");
-              setShowAddModal(true);
+              setEditorOpen(true);
             }}
             size="sm"
             variant="outline"
@@ -148,12 +109,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
                     variant="outline"
                     onClick={() => {
                       setEditing(note);
-                      setVersionName(note.versionName);
-                      setTitle(note.title);
-                      setVersionCode(note.versionCode);
-                      setHighlights(note.highlights.join("\n"));
-                      setBugFixes(note.bugFixes.join("\n"));
-                      setShowAddModal(true);
+                      setEditorOpen(true);
                     }}
                   >
                     Edit
@@ -227,113 +183,12 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
         )}
       </div>
 
-      {showAddModal && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <Card className="w-full max-w-lg p-6 shadow-2xl flex flex-col gap-4">
-            <h3 className="text-base font-semibold text-foreground">
-              {editing ? "Edit release notes" : "Add release notes"}
-            </h3>
-
-            <form
-              onSubmit={handleSubmit}
-              className="flex flex-col gap-4 text-xs"
-            >
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="patch-version-name"
-                    className="text-muted-foreground block mb-1 font-medium"
-                  >
-                    Version Name
-                  </label>
-                  <Input
-                    id="patch-version-name"
-                    type="text"
-                    required
-                    value={versionName}
-                    onChange={(e) => setVersionName(e.target.value)}
-                    placeholder="1.0.3"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="patch-version-code"
-                    className="text-muted-foreground block mb-1 font-medium"
-                  >
-                    Version Code
-                  </label>
-                  <Input
-                    id="patch-version-code"
-                    type="number"
-                    required
-                    value={versionCode}
-                    onChange={(e) => setVersionCode(Number(e.target.value))}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="patch-title"
-                  className="text-muted-foreground block mb-1 font-medium"
-                >
-                  Patch Title
-                </label>
-                <Input
-                  id="patch-title"
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="v1.0.3 Stability Patch"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="patch-highlights"
-                  className="text-muted-foreground block mb-1 font-medium"
-                >
-                  Highlights (1 per line)
-                </label>
-                <Textarea
-                  id="patch-highlights"
-                  rows={2}
-                  value={highlights}
-                  onChange={(e) => setHighlights(e.target.value)}
-                  placeholder="Added support for new Redmi devices..."
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="patch-bug-fixes"
-                  className="text-muted-foreground block mb-1 font-medium"
-                >
-                  Bug Fixes (1 per line)
-                </label>
-                <Textarea
-                  id="patch-bug-fixes"
-                  rows={3}
-                  value={bugFixes}
-                  onChange={(e) => setBugFixes(e.target.value)}
-                  placeholder="Fixed battery drain on Redmi Note 14..."
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowAddModal(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit">Save Patch Note</Button>
-              </div>
-            </form>
-          </Card>
-        </div>
+      {isEditorOpen && (
+        <ReleaseNoteForm
+          editing={editing}
+          onSave={onAddPatchNote}
+          onClose={() => setEditorOpen(false)}
+        />
       )}
     </div>
   );

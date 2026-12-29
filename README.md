@@ -1,12 +1,12 @@
 # Review Desk for Google Play
 
-A Next.js console for Android developer relations teams: fetch live Google Play reviews, sync full historical CSV reports from Cloud Storage, generate contextual Gemini AI developer replies with custom system prompts & per-review instructions ("Instruct AI"), and push approved responses straight back to Play Console.
+Review Desk helps Android teams collect Google Play feedback, draft replies with Gemini and review each response before publishing. Start with a CSV or connect a Play service account for live sync.
 
-![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js) ![React](https://img.shields.io/badge/React-19-sky?style=flat-square&logo=react) ![Bun](https://img.shields.io/badge/Bun-v1.5+-amber?style=flat-square&logo=bun) ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-sky?style=flat-square&logo=tailwindcss) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-Base%20UI-slate?style=flat-square) ![Gemini](https://img.shields.io/badge/Gemini_AI-Dynamic_Models-purple?style=flat-square&logo=google) ![Google Play](https://img.shields.io/badge/Google_Play_Developer_API-v3-green?style=flat-square&logo=googleplay)
+[Architecture audit](docs/architecture.md) · [Performance audit](docs/performance.md) · [Agent guide](.agents/AGENTS.md) · [React Doctor](.agents/skills/react-doctor/SKILL.md)
 
----
+![Review Desk inbox in dark mode](docs/screenshots/inbox-dark.png)
 
-## Review desk
+## Working with reviews
 
 - Connect a package in Settings. Sync live reviews, upload CSV files or import Cloud Storage history. Use a trusted private deployment because the API routes can use server credentials.
 - Browse the inbox with J and K. Filter by date, language, version, stars or status. Select reviews and draft missing replies in groups of four. Only a confirmed individual reply can be published.
@@ -23,7 +23,7 @@ Use `bun run check` for formatting checks, native lint, Next.js ESLint rules, ty
 
 The public product page lives at `/` and the workspace at `/console`. Set `SITE_URL` to the absolute public origin before building. Vercel deployments can also use `VERCEL_PROJECT_PRODUCTION_URL`. Without either setting, canonical and social image URLs are omitted and the sitemap has no entries.
 
-Keep `/console` and `/api/*` behind deployment access controls if you configure server credentials. Search indexing rules do not restrict access.
+There is no built-in authentication. Keep `/console` and `/api/*` behind deployment access controls if you configure server credentials. Search indexing rules do not restrict access.
 
 ## Quick Start
 
@@ -55,7 +55,7 @@ Keep `/console` and `/api/*` behind deployment access controls if you configure 
    GOOGLE_PLAY_STORAGE_URI="gs://pubsite_prod_rev_XXXX/reviews/"
    ```
 
-   Credentials can also be entered entirely in the **Settings** tab (saved to `localStorage`).
+   Optional server defaults include `GEMINI_MODEL` and `GEMINI_SYSTEM_PROMPT`. Resetting the prompt in Settings restores the shared application default. Credentials entered in Settings are saved in plaintext in browser storage and can override server defaults.
 
 4. Start the dev server:
 
@@ -63,7 +63,7 @@ Keep `/console` and `/api/*` behind deployment access controls if you configure 
    bun dev
    ```
 
-5. Open [http://localhost:3000](http://localhost:3000).
+5. Open [http://localhost:3000](http://localhost:3000) or go directly to [the console](http://localhost:3000/console). Sync timestamps use UTC.
 
 ### Scripts
 
@@ -78,7 +78,7 @@ Keep `/console` and `/api/*` behind deployment access controls if you configure 
 | `bun run lint:next` | ESLint with Next.js rules |
 | `bun test` | Offline unit and API validation tests |
 | `bun run check` | All checks before build |
-| `bunx react-doctor@latest .`  | React codebase health & architecture scan      |
+| `bun run doctor --scope full --no-score`  | React codebase health & architecture scan      |
 
 ---
 
@@ -102,7 +102,7 @@ Keep `/console` and `/api/*` behind deployment access controls if you configure 
 
 1. Play Console → **Download reports** → **Reviews**.
 2. Click **Copy Cloud Storage URI** (e.g. `gs://pubsite_prod_rev_.../reviews/`).
-3. Paste into Settings. Use **Sync Cloud Storage** on the Reviews tab to import every monthly CSV.
+3. Paste into Settings. Sync Cloud Storage to merge monthly reports into the active package. Existing drafts are preserved.
 
 ---
 
@@ -130,7 +130,7 @@ All routes are `POST` JSON handlers under `src/app/api/`.
 | Framework  | Next.js 16 (App Router), React 19             |
 | Runtime    | Bun                                           |
 | Play API   | `googleapis` (`androidpublisher` v3)          |
-| Historical | `@google-cloud/storage` + `csvParser.ts`      |
+| Historical | `@google-cloud/storage` + `src/features/reviews/parse-play-csv.ts`      |
 | AI         | `@google/genai` (dynamic model list)          |
 | UI         | shadcn/ui + `@base-ui/react`, Tailwind CSS v4 |
 | Icons      | `lucide-react`                                |

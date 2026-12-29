@@ -1,4 +1,4 @@
-import type { Review } from "@/types/playstore";
+import type { Review } from "@/types/play-store";
 
 export const cleanAuthorName = (name?: string): string => {
   if (!name) return "Google Play User";
@@ -17,7 +17,7 @@ export const getReviewSignature = (r: Review): string => {
   return `${r.authorName}_${r.reviewText.trim()}_${r.reviewDate.substring(0, 10)}`;
 };
 
-export const deduplicateReviews = (
+export const mergeReviewRecords = (
   existingReviews: Review[],
   incomingReviews: Review[] = [],
 ): Review[] => {

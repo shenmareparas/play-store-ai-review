@@ -1,5 +1,10 @@
+import { MAX_REPLY_LENGTH } from "@/features/reviews/review-queries";
+import {
+  resolveServiceAccount,
+  parseServiceAccount,
+} from "@/server/google/service-account";
 import { NextResponse } from "next/server";
-import { google } from "googleapis";
+import { createPlayClient } from "@/server/google/play-client";
 
 interface PushReplyRequest {
   reviewId: string;
@@ -20,11 +25,11 @@ export async function POST(req: Request) {
       );
     }
 
-    if (replyText.length > 350) {
+    if (replyText.length > MAX_REPLY_LENGTH) {
       return NextResponse.json(
         {
           success: false,
-          error: `Push failed: Reply is ${replyText.length} characters long, which exceeds Google Play's 350-character limit. Please shorten your reply.`,
+          error: `Push failed: Reply is ${replyText.length} characters long, which exceeds Google Play's ${MAX_REPLY_LENGTH}-character limit. Please shorten your reply.`,
           isTooLongError: true,
         },
         { status: 400 },
@@ -49,10 +54,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const credsJson =
-      serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const serviceAccount = resolveServiceAccount(serviceAccountJson);
 
-    if (!credsJson) {
+    if (!serviceAccount) {
       return NextResponse.json(
         {
           success: false,
@@ -66,8 +70,7 @@ export async function POST(req: Request) {
 
     let credentials;
     try {
-      credentials =
-        typeof credsJson === "string" ? JSON.parse(credsJson) : credsJson;
+      credentials = parseServiceAccount(serviceAccount);
     } catch {
       return NextResponse.json(
         { success: false, error: "Invalid Service Account JSON format." },
@@ -76,18 +79,10 @@ export async function POST(req: Request) {
     }
 
     // Authenticate with Google Play Developer API using Service Account
-    const auth = new google.auth.GoogleAuth({
-      credentials,
-      scopes: ["https://www.googleapis.com/auth/androidpublisher"],
-    });
-
-    const androidpublisher = google.androidpublisher({
-      version: "v3",
-      auth,
-    });
+    const playClient = createPlayClient(credentials);
 
     // Execute official reply push call to Google Play Store Console
-    const response = await androidpublisher.reviews.reply({
+    const response = await playClient.reviews.reply({
       packageName,
       reviewId,
       requestBody: {

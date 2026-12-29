@@ -7,6 +7,10 @@ wants to understand a rule or change which rules run — not for fixing diagnost
 Triggers: "why did this rule fire", "I disagree with this rule", "turn this rule off",
 "stop flagging X", "too noisy", "disable design rules".
 
+## Review Desk configuration
+
+This project uses `doctor.config.json` at the root. The existing exception for `react-doctor/only-export-components` permits shared UI variant helpers. Keep the Bun checks in `.github/workflows/checks.yml` independent from the advisory React Doctor workflow. Record why a configuration change is needed before changing a rule.
+
 ## Workflow
 
 1. Identify the rule key from the diagnostic (e.g. `react-doctor/no-array-index-as-key`).

@@ -1,91 +1,45 @@
 import { useState } from "react";
-import { Review, PlayStoreConfig } from "@/types/playstore";
-import { request } from "@/hooks/useWorkspace";
-import { matches, draft } from "./ReviewInbox";
-function exportCsv(rows: Review[]) {
-  const cells = [
-    [
-      "Date",
-      "Source",
-      "Review ID",
-      "Author",
-      "Rating",
-      "Review",
-      "Version",
-      "Language",
-      "Device",
-      "Status",
-      "Draft",
-      "Published",
-    ],
-    ...rows.map((r) => [
-      r.reviewDate,
-      r.source,
-      r.id,
-      r.authorName,
-      r.rating,
-      r.reviewText,
-      r.metadata.appVersionName,
-      r.metadata.deviceLanguage,
-      r.metadata.deviceName,
-      r.status,
-      draft(r),
-      r.pushedReply?.text,
-    ]),
-  ];
-  const csv = cells
-    .map((row) =>
-      row
-        .map(
-          (value) =>
-            '"' +
-            String(value ?? "")
-              .replace(/^(?=\s*[=+@-])/, "'")
-              .replaceAll('"', '""') +
-            '"',
-        )
-        .join(","),
-    )
-    .join("\r\n");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
-  );
-  link.download = "reviews.csv";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-function average(rows: Review[]) {
+import { Review, PlayStoreConfig } from "@/types/play-store";
+import { request } from "@/lib/api-client";
+import {
+  matchesReviewView,
+  type ReviewView,
+} from "@/features/reviews/review-queries";
+import { downloadReviewsCsv } from "./reviews-csv";
+function averageRating(rows: Review[]) {
   return rows.length
-    ? (rows.reduce((n, r) => n + r.rating, 0) / rows.length).toFixed(2)
+    ? (rows.reduce((n, review) => n + review.rating, 0) / rows.length).toFixed(
+        2,
+      )
     : "—";
 }
-export function Insights({
+export function ReviewInsights({
   reviews,
   config,
-  open,
+  openReviewView,
   analytics,
 }: {
   reviews: Review[];
   config: PlayStoreConfig;
-  open: (v: string) => void;
+  openReviewView: (v: ReviewView) => void;
   analytics: boolean;
 }) {
-  const [from, start] = useState(""),
-    [to, end] = useState(""),
-    [summary, report] = useState("");
-  const [group, choose] = useState("");
-  const [loading, wait] = useState(false);
+  const [from, setStartDate] = useState(""),
+    [to, setEndDate] = useState(""),
+    [summary, setSummary] = useState("");
+  const [expandedGroup, setExpandedGroup] = useState("");
+  const [loading, setLoading] = useState(false);
   const rows = reviews
     .filter(
-      (r) =>
-        (!analytics || !from || r.reviewDate.slice(0, 10) >= from) &&
-        (!analytics || !to || r.reviewDate.slice(0, 10) <= to),
+      (review) =>
+        (!analytics || !from || review.reviewDate.slice(0, 10) >= from) &&
+        (!analytics || !to || review.reviewDate.slice(0, 10) <= to),
     )
     .sort((a, b) => b.reviewDate.localeCompare(a.reviewDate));
-  const count = (v: string) => rows.filter((r) => matches(r, v)).length;
-  const metrics = [
-    ["Average rating", average(rows), "All"],
+  const count = (v: ReviewView) =>
+    rows.filter((review) => matchesReviewView(review, v)).length;
+  const metrics: [string, string | number, ReviewView][] = [
+    ["Average rating", averageRating(rows), "All"],
     ["Total reviews", rows.length, "All"],
     ["Unanswered", count("Unanswered"), "Unanswered"],
     [
@@ -96,7 +50,7 @@ export function Insights({
       "Published",
     ],
   ];
-  function chart(title: string, key: (r: Review) => string) {
+  function chart(title: string, key: (review: Review) => string) {
     const groups = new Map<string, Review[]>();
     for (const row of rows) {
       const k = key(row) || "Unknown";
@@ -118,21 +72,25 @@ export function Insights({
           <div key={label}>
             <button
               className="bar"
-              aria-expanded={group === title + label}
+              aria-expanded={expandedGroup === title + label}
               onClick={() =>
-                choose(group === title + label ? "" : title + label)
+                setExpandedGroup(
+                  expandedGroup === title + label ? "" : title + label,
+                )
               }
             >
               <span>{label}</span>
               <i style={{ width: (100 * list.length) / max + "%" }} />
               <b>
-                {list.length} · {average(list)} ★
+                {list.length} · {averageRating(list)} ★
               </b>
             </button>
-            {group === title + label &&
+            {expandedGroup === title + label &&
               list
                 .slice(0, 3)
-                .map((r) => <p key={r.id}>{r.reviewText || "Rating only"}</p>)}
+                .map((review) => (
+                  <p key={review.id}>{review.reviewText || "Rating only"}</p>
+                ))}
           </div>
         ))}
         {items.length > 12 && <small>Showing 12 of {items.length}</small>}
@@ -140,13 +98,13 @@ export function Insights({
     );
   }
   const texts = rows
-    .map((r) => r.reviewText)
+    .map((review) => review.reviewText)
     .filter(Boolean)
     .slice(0, 100);
-  async function analyze() {
-    wait(true);
+  async function analyzeFeedback() {
+    setLoading(true);
     try {
-      report(
+      setSummary(
         (
           await request("themes", {
             texts,
@@ -156,9 +114,9 @@ export function Insights({
         ).summary,
       );
     } catch (e) {
-      report(String(e));
+      setSummary(String(e));
     } finally {
-      wait(false);
+      setLoading(false);
     }
   }
   return (
@@ -173,8 +131,8 @@ export function Insights({
             value={from}
             aria-label="Start date"
             onChange={(e) => {
-              start(e.target.value);
-              report("");
+              setStartDate(e.target.value);
+              setSummary("");
             }}
           />
           To
@@ -185,11 +143,11 @@ export function Insights({
             value={to}
             aria-label="End date"
             onChange={(e) => {
-              end(e.target.value);
-              report("");
+              setEndDate(e.target.value);
+              setSummary("");
             }}
           />
-          <button className="control" onClick={() => exportCsv(rows)}>
+          <button className="control" onClick={() => downloadReviewsCsv(rows)}>
             Export CSV
           </button>
         </div>
@@ -200,7 +158,7 @@ export function Insights({
             className="panel"
             key={label}
             disabled={analytics}
-            onClick={() => open(String(view))}
+            onClick={() => openReviewView(view)}
           >
             <small>{label}</small>
             <h2>{value}</h2>
@@ -209,19 +167,24 @@ export function Insights({
       </div>
       <p>
         Based on saved reviews ·{" "}
-        {rows.filter((r) => r.source === "Live").length} live ·{" "}
-        {rows.filter((r) => r.source === "CSV" || r.source === "Cloud").length}{" "}
-        historical · {rows.filter((r) => !r.source).length} unspecified
+        {rows.filter((review) => review.source === "Live").length} live ·{" "}
+        {
+          rows.filter(
+            (review) => review.source === "CSV" || review.source === "Cloud",
+          ).length
+        }{" "}
+        historical · {rows.filter((review) => !review.source).length}{" "}
+        unspecified
       </p>
       {rows.length ? (
         <div className="charts">
-          {chart("Rating distribution", (r) => r.rating + " ★")}
-          {chart("Monthly volume", (r) => r.reviewDate.slice(0, 7))}
-          {chart("App versions", (r) => r.metadata.appVersionName)}
+          {chart("Rating distribution", (review) => review.rating + " ★")}
+          {chart("Monthly volume", (review) => review.reviewDate.slice(0, 7))}
+          {chart("App versions", (review) => review.metadata.appVersionName)}
           {analytics ? (
             <>
-              {chart("Languages", (r) => r.metadata.deviceLanguage)}
-              {chart("Devices", (r) => r.metadata.deviceName)}
+              {chart("Languages", (review) => review.metadata.deviceLanguage)}
+              {chart("Devices", (review) => review.metadata.deviceName)}
               <section className="panel">
                 <h2>Complaints & requests</h2>
                 <p>
@@ -231,7 +194,7 @@ export function Insights({
                 <button
                   className="control"
                   disabled={loading || !texts.length}
-                  onClick={analyze}
+                  onClick={analyzeFeedback}
                 >
                   {loading ? "Analyzing…" : "Analyze feedback"}
                 </button>
@@ -242,14 +205,17 @@ export function Insights({
             <section className="panel">
               <h2>Needs attention</h2>
               {rows
-                .filter((r) => matches(r, "Critical"))
+                .filter((review) => matchesReviewView(review, "Critical"))
                 .slice(0, 4)
-                .map((r) => (
-                  <p key={r.id}>
-                    {r.rating} ★ · {r.reviewText}
+                .map((review) => (
+                  <p key={review.id}>
+                    {review.rating} ★ · {review.reviewText}
                   </p>
                 ))}
-              <button className="control" onClick={() => open("Critical")}>
+              <button
+                className="control"
+                onClick={() => openReviewView("Critical")}
+              >
                 View critical reviews ({count("Critical")})
               </button>
             </section>

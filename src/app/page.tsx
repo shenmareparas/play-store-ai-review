@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { site, title, description } from "@/lib/site";
 import "./home.css";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   metadataBase: site ? new URL(site) : undefined,

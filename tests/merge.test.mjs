@@ -1,6 +1,6 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { deduplicateReviews } from "../src/lib/reviewDedupe.ts";
+import { mergeReviewRecords } from "../src/features/reviews/merge-reviews.ts";
 const item = {
   id: "official",
   reviewText: "Please fix",
@@ -11,27 +11,27 @@ const item = {
 test("a historical import retains local drafts and dismissed reviews", () => {
   const saved = { ...item, draft: "local", status: "DISMISSED" };
   assert.deepEqual(
-    deduplicateReviews([saved], [item]).map((r) => [r.draft, r.status]),
+    mergeReviewRecords([saved], [item]).map((r) => [r.draft, r.status]),
     [["local", "DISMISSED"]],
   );
 });
 test("live IDs replace local IDs without losing edits", () => {
   const saved = { ...item, id: "rev-1", draft: "local" };
-  const result = deduplicateReviews([saved], [item]);
+  const result = mergeReviewRecords([saved], [item]);
   assert.equal(result.length, 1);
   assert.equal(result[0].id, item.id);
   assert.equal(result[0].draft, "local");
 });
 test("identical text from separate official IDs stays separate", () => {
   assert.equal(
-    deduplicateReviews([item], [{ ...item, id: "another" }]).length,
+    mergeReviewRecords([item], [{ ...item, id: "another" }]).length,
     2,
   );
 });
 test("previously published responses survive overlapping reports", () => {
   const pushedReply = { text: "Thanks!" };
   const saved = { ...item, pushedReply, status: "REPLIED" };
-  const [after] = deduplicateReviews([saved], [item]);
+  const [after] = mergeReviewRecords([saved], [item]);
   assert.equal(after.status, "REPLIED");
   assert.deepEqual(after.pushedReply, pushedReply);
 });

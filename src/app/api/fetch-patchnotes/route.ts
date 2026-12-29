@@ -1,5 +1,9 @@
+import {
+  resolveServiceAccount,
+  parseServiceAccount,
+} from "@/server/google/service-account";
 import { NextResponse } from "next/server";
-import { google } from "googleapis";
+import { createPlayClient } from "@/server/google/play-client";
 
 interface FetchPatchNotesRequest {
   packageName: string;
@@ -13,8 +17,7 @@ export async function POST(req: Request) {
     const body: FetchPatchNotesRequest = await req.json();
     const { packageName, serviceAccountJson } = body;
 
-    const credsJson =
-      serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const serviceAccount = resolveServiceAccount(serviceAccountJson);
 
     if (!packageName) {
       return NextResponse.json(
@@ -23,7 +26,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!credsJson) {
+    if (!serviceAccount) {
       return NextResponse.json(
         {
           success: false,
@@ -37,8 +40,7 @@ export async function POST(req: Request) {
 
     let credentials;
     try {
-      credentials =
-        typeof credsJson === "string" ? JSON.parse(credsJson) : credsJson;
+      credentials = parseServiceAccount(serviceAccount);
     } catch {
       return NextResponse.json(
         { success: false, error: "Invalid Service Account JSON format." },
@@ -47,18 +49,10 @@ export async function POST(req: Request) {
     }
 
     // Authenticate with Google Play Developer API
-    const auth = new google.auth.GoogleAuth({
-      credentials,
-      scopes: ["https://www.googleapis.com/auth/androidpublisher"],
-    });
-
-    const androidpublisher = google.androidpublisher({
-      version: "v3",
-      auth,
-    });
+    const playClient = createPlayClient(credentials);
 
     // Fetch edits & production track release notes (recent whatsnew / changelog)
-    const editRes = await androidpublisher.edits.insert({ packageName });
+    const editRes = await playClient.edits.insert({ packageName });
     const editId = editRes.data.id;
 
     if (!editId) {
@@ -71,12 +65,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const patchNotesList: import("@/types/playstore").ReleasePatchNote[] = [];
+    const patchNotesList: import("@/types/play-store").ReleasePatchNote[] = [];
     const processedVersions = new Set<string>();
 
     const trackResponses = await Promise.allSettled(
       KNOWN_TRACK_NAMES.map((trackName) =>
-        androidpublisher.edits.tracks
+        playClient.edits.tracks
           .get({
             packageName,
             editId,
@@ -157,14 +151,14 @@ export async function POST(req: Request) {
 
     // Clean up edit session
     try {
-      await androidpublisher.edits.delete({ packageName, editId });
+      await playClient.edits.delete({ packageName, editId });
     } catch {
       // Ignore delete errors
     }
 
     // Also inspect live reviews to ensure every historical app version code/name has a patch note
     try {
-      const reviewsListRes = await androidpublisher.reviews
+      const reviewsListRes = await playClient.reviews
         .list({ packageName, maxResults: 100 })
         .catch(() => null);
       const rawRevItems = reviewsListRes?.data.reviews || [];

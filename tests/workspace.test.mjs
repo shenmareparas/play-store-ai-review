@@ -1,6 +1,9 @@
 import { test, expect } from "bun:test";
-import { matches, draft } from "../src/components/ReviewInbox";
-import { parsePlayConsoleCsv } from "../src/lib/csvParser";
+import {
+  matchesReviewView,
+  getReplyText,
+} from "../src/features/reviews/review-queries";
+import { parsePlayConsoleCsv } from "../src/features/reviews/parse-play-csv";
 import { POST as publish } from "../src/app/api/push-reply/route";
 import { POST as themes } from "../src/app/api/themes/route";
 import { title, description, site } from "../src/lib/site";
@@ -9,21 +12,21 @@ import sitemap from "../src/app/sitemap";
 import { metadata } from "../src/app/console/layout";
 const review = { status: "PENDING", rating: 2, aiReply: { text: "generated" } };
 test("manual drafts and intentionally cleared text take precedence over AI", () => {
-  expect(draft({ ...review, draft: "edited" })).toBe("edited");
-  expect(draft({ ...review, draft: "" })).toBe("");
-  expect(draft(review)).toBe("generated");
+  expect(getReplyText({ ...review, draft: "edited" })).toBe("edited");
+  expect(getReplyText({ ...review, draft: "" })).toBe("");
+  expect(getReplyText(review)).toBe("generated");
 });
 test("critical queue excludes dismissed and published items", () => {
-  expect(matches(review, "Critical")).toBeTrue();
-  expect(matches({ ...review, rating: 3 }, "Critical")).toBeFalse();
+  expect(matchesReviewView(review, "Critical")).toBeTrue();
+  expect(matchesReviewView({ ...review, rating: 3 }, "Critical")).toBeFalse();
   for (const status of ["DISMISSED", "REPLIED"]) {
     for (const queue of ["Drafts", "Unanswered", "Critical"])
-      expect(matches({ ...review, status }, queue)).toBeFalse();
+      expect(matchesReviewView({ ...review, status }, queue)).toBeFalse();
   }
 });
 test("a cleared draft leaves the drafts queue", () => {
-  expect(matches(review, "Drafts")).toBeTrue();
-  expect(matches({ ...review, draft: "" }, "Drafts")).toBeFalse();
+  expect(matchesReviewView(review, "Drafts")).toBeTrue();
+  expect(matchesReviewView({ ...review, draft: "" }, "Drafts")).toBeFalse();
 });
 const header =
   "Package Name,Review ID,Star Rating,Review Text,Review Submit Date,Reviewer Language";

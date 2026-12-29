@@ -1,22 +1,22 @@
 import React, { useState, useCallback, useEffect } from "react";
-import { Review, ReleasePatchNote, PlayStoreConfig } from "@/types/playstore";
-import { parsePlayConsoleCsv } from "@/lib/csvParser";
+import { Review, ReleasePatchNote, PlayStoreConfig } from "@/types/play-store";
+import { parsePlayConsoleCsv } from "@/features/reviews/parse-play-csv";
 
-interface UsePlayStoreActionsProps {
+interface ReviewSyncOptions {
   config: PlayStoreConfig;
   mergeReviews: (incoming: Review[], source: Review["source"]) => void;
-  updateAndSavePatchNotes: (newNotes: ReleasePatchNote[]) => void;
-  setActiveTab: (tab: "reviews" | "patchnotes" | "settings") => void;
+  mergeReleaseNotes: (newNotes: ReleasePatchNote[]) => void;
+  openSettings: () => void;
   showToast: (msg: string) => void;
 }
 
-export function usePlayStoreActions({
+export function useReviewSync({
   config,
   mergeReviews,
-  updateAndSavePatchNotes,
-  setActiveTab,
+  mergeReleaseNotes,
+  openSettings,
   showToast,
-}: UsePlayStoreActionsProps) {
+}: ReviewSyncOptions) {
   const [isFetchingLive, setIsFetchingLive] = useState(false);
   const [isFetchingBucket, setIsFetchingBucket] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string>("");
@@ -67,7 +67,7 @@ export function usePlayStoreActions({
           showToast(
             "Service Account JSON missing! Switch to Settings tab to configure credentials.",
           );
-          setActiveTab("settings");
+          openSettings();
         } else {
           showToast(
             `Fetch error: ${errData.error || "Failed to fetch reviews"}`,
@@ -102,7 +102,7 @@ export function usePlayStoreActions({
     config.serviceAccountJson,
     config.geminiApiKey,
     mergeReviews,
-    setActiveTab,
+    openSettings,
     showToast,
   ]);
 
@@ -137,7 +137,7 @@ export function usePlayStoreActions({
   const handleFetchBucketReviews = async () => {
     if (!config.packageName) {
       showToast("Set a package in Settings before syncing historical reviews.");
-      setActiveTab("settings");
+      openSettings();
       return;
     }
 
@@ -164,7 +164,7 @@ export function usePlayStoreActions({
           .catch(() => ({ error: "Failed to sync from bucket" }));
         if (errData.isCredentialError || errData.isBucketError) {
           showToast(`Cloud Sync error: ${errData.error}`);
-          setActiveTab("settings");
+          openSettings();
         } else {
           showToast(
             `Cloud Sync error: ${errData.error || "Failed to sync from bucket"}`,
@@ -220,7 +220,7 @@ export function usePlayStoreActions({
           .catch(() => ({ error: "Failed to fetch release notes" }));
         if (errData.isCredentialError) {
           showToast("Service Account JSON missing! Configure in Settings tab.");
-          setActiveTab("settings");
+          openSettings();
         } else {
           showToast(
             `Patch notes error: ${errData.error || "Failed to fetch release notes"}`,
@@ -240,7 +240,7 @@ export function usePlayStoreActions({
       }
 
       if (data.patchNotes && data.patchNotes.length > 0) {
-        updateAndSavePatchNotes(data.patchNotes);
+        mergeReleaseNotes(data.patchNotes);
         showToast(
           `Successfully fetched ${data.patchNotes.length} release tracks from Google Play!`,
         );
@@ -257,8 +257,8 @@ export function usePlayStoreActions({
   }, [
     config.packageName,
     config.serviceAccountJson,
-    updateAndSavePatchNotes,
-    setActiveTab,
+    mergeReleaseNotes,
+    openSettings,
     showToast,
   ]);
 

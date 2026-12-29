@@ -1,6 +1,10 @@
+import {
+  resolveServiceAccount,
+  parseServiceAccount,
+} from "@/server/google/service-account";
 import { NextResponse } from "next/server";
 import { Storage } from "@google-cloud/storage";
-import { parsePlayConsoleCsv } from "@/lib/csvParser";
+import { parsePlayConsoleCsv } from "@/features/reviews/parse-play-csv";
 
 interface FetchBucketReviewsRequest {
   checkOnly?: boolean;
@@ -14,11 +18,10 @@ export async function POST(req: Request) {
     const body: FetchBucketReviewsRequest = await req.json();
     const { serviceAccountJson, storageBucketUri } = body;
 
-    const credsJson =
-      serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const serviceAccount = resolveServiceAccount(serviceAccountJson);
     const bucketUri = storageBucketUri || process.env.GOOGLE_PLAY_STORAGE_URI;
 
-    if (!credsJson) {
+    if (!serviceAccount) {
       return NextResponse.json(
         {
           success: false,
@@ -44,8 +47,7 @@ export async function POST(req: Request) {
 
     let credentials;
     try {
-      credentials =
-        typeof credsJson === "string" ? JSON.parse(credsJson) : credsJson;
+      credentials = parseServiceAccount(serviceAccount);
     } catch {
       return NextResponse.json(
         { success: false, error: "Invalid Service Account JSON format." },
@@ -107,7 +109,7 @@ export async function POST(req: Request) {
 
     // Fetch and parse all historical monthly review CSV files without limit
     const targetFiles = csvFiles;
-    let allReviews: import("@/types/playstore").Review[] = [];
+    let allReviews: import("@/types/play-store").Review[] = [];
 
     for (const file of targetFiles) {
       const [contentBuffer] = await file.download();

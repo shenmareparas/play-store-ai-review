@@ -1,5 +1,9 @@
+import {
+  resolveServiceAccount,
+  parseServiceAccount,
+} from "@/server/google/service-account";
 import { NextResponse } from "next/server";
-import { google } from "googleapis";
+import { createPlayAuth } from "@/server/google/play-client";
 
 interface ListAppsRequest {
   serviceAccountJson?: string;
@@ -10,10 +14,9 @@ export async function POST(req: Request) {
     const body: ListAppsRequest = await req.json();
     const { serviceAccountJson } = body;
 
-    const credsJson =
-      serviceAccountJson || process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const serviceAccount = resolveServiceAccount(serviceAccountJson);
 
-    if (!credsJson) {
+    if (!serviceAccount) {
       return NextResponse.json(
         {
           success: false,
@@ -27,8 +30,7 @@ export async function POST(req: Request) {
 
     let credentials;
     try {
-      credentials =
-        typeof credsJson === "string" ? JSON.parse(credsJson) : credsJson;
+      credentials = parseServiceAccount(serviceAccount);
     } catch {
       return NextResponse.json(
         { success: false, error: "Invalid Service Account JSON format." },
@@ -37,10 +39,7 @@ export async function POST(req: Request) {
     }
 
     // Authenticate with Google Play Developer API
-    const auth = new google.auth.GoogleAuth({
-      credentials,
-      scopes: ["https://www.googleapis.com/auth/androidpublisher"],
-    });
+    const auth = createPlayAuth(credentials);
 
     // Query Google Play Developer API publisher / applications list
     // Google Cloud API returns applications accessible by this service account
