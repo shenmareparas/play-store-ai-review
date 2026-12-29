@@ -77,7 +77,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
               onClick={onFetchLivePatchNotes}
               disabled={isFetchingPatchNotes}
               size="sm"
-              className="gap-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="gap-2 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               <FileText className="w-3.5 h-3.5" />
               {isFetchingPatchNotes
@@ -124,7 +124,7 @@ export const PatchNotesManager: React.FC<PatchNotesManagerProps> = ({
                       {note.status === "CURRENT" && (
                         <Badge
                           variant="secondary"
-                          className="text-[10px] text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
+                          className="text-[10px] text-success bg-success/10 border-success/20"
                         >
                           Current Release
                         </Badge>

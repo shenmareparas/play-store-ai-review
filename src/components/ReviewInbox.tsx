@@ -477,7 +477,7 @@ export function ReviewInbox({
               <small>
                 {r.aiReply?.model} {r.aiReply?.fallbackReason}
               </small>
-              <span className={text.length > 350 ? "text-red-500" : ""}>
+              <span className={text.length > 350 ? "text-destructive" : ""}>
                 {text.length} / 350
               </span>
             </div>

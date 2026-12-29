@@ -195,7 +195,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-sky-400" /> System Settings & AI
+              <Sliders className="w-4 h-4 text-primary" /> System Settings & AI
               Configuration
             </h2>
           </div>
@@ -209,7 +209,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <div className="flex items-center flex-wrap gap-2 text-xs">
           <Badge
             variant="outline"
-            className={`gap-1.5 px-3 py-1 font-medium ${hasCredentials ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" : "bg-amber-500/10 text-amber-400 border-amber-500/30"}`}
+            className={`gap-1.5 px-3 py-1 font-medium ${hasCredentials ? "bg-success/10 text-success border-success/30" : "bg-warning/10 text-warning border-warning/30"}`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             {hasCredentials
@@ -219,7 +219,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
           <Badge
             variant="outline"
-            className={`gap-1.5 px-3 py-1 font-medium ${hasGeminiKey ? "bg-purple-500/10 text-purple-400 border-purple-500/30" : "bg-slate-500/10 text-slate-400 border-slate-500/30"}`}
+            className={`gap-1.5 px-3 py-1 font-medium ${hasGeminiKey ? "bg-primary/10 text-primary border-primary/30" : "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/30"}`}
           >
             <Cpu className="w-3.5 h-3.5" />
             {hasGeminiKey
@@ -229,7 +229,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
           <Badge
             variant="outline"
-            className="gap-1.5 bg-sky-500/10 text-sky-400 border-sky-500/30 px-3 py-1 font-mono text-[11px]"
+            className="gap-1.5 bg-primary/10 text-primary border-primary/30 px-3 py-1 font-mono text-[11px]"
           >
             <Package className="w-3.5 h-3.5" />
             {packageNameInput || "No Package Set"}
@@ -260,7 +260,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         {/* Section 1: Play Console Credentials & App Package */}
         <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-colors duration-300 overflow-hidden shadow-xs">
           <div className="p-4 sm:p-5 bg-muted/30 border-b border-border/40 flex items-center gap-3.5">
-            <div className="shrink-0 p-2.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center">
+            <div className="shrink-0 p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="space-y-0.5">
@@ -282,7 +282,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   htmlFor="service-account-json-input"
                   className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Key className="w-3.5 h-3.5 text-emerald-400" />
+                  <Key className="w-3.5 h-3.5 text-success" />
                   Google Cloud Service Account Credentials (JSON)
                 </label>
                 <Dialog>
@@ -291,7 +291,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-[11px] text-sky-400 hover:text-sky-300 gap-1 font-medium"
+                        className="h-6 px-2 text-[11px] text-primary hover:text-primary gap-1 font-medium"
                       >
                         <HelpCircle className="w-3.5 h-3.5" /> How to get JSON
                       </Button>
@@ -300,8 +300,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <DialogContent className="max-w-lg">
                     <DialogHeader>
                       <DialogTitle className="text-sm font-semibold flex items-center gap-2">
-                        <Key className="w-4 h-4 text-emerald-500" /> Getting
-                        Google Play Service Account JSON
+                        <Key className="w-4 h-4 text-success" /> Getting Google
+                        Play Service Account JSON
                       </DialogTitle>
                       <DialogDescription className="text-xs text-muted-foreground pt-1">
                         Follow these steps to generate Service Account
@@ -316,7 +316,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           href="https://console.cloud.google.com/"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-blue-500 underline font-medium"
+                          className="text-primary underline font-medium"
                         >
                           Google Cloud Console
                         </a>{" "}
@@ -344,7 +344,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           href="https://play.google.com/console"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-blue-500 underline font-medium"
+                          className="text-primary underline font-medium"
                         >
                           Google Play Console
                         </a>{" "}
@@ -384,7 +384,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   size="sm"
                   onClick={handleDetectApps}
                   disabled={isDetectingApps}
-                  className="h-7 text-xs gap-1.5 font-medium border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
+                  className="h-7 text-xs gap-1.5 font-medium border-success/30 text-success hover:bg-success/10"
                 >
                   <Key className="w-3.5 h-3.5" />
                   {isDetectingApps
@@ -394,7 +394,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </div>
 
               {detectStatus && (
-                <p className="text-[11px] text-amber-400 mt-1.5 font-medium font-mono">
+                <p className="text-[11px] text-warning mt-1.5 font-medium font-mono">
                   {detectStatus}
                 </p>
               )}
@@ -426,7 +426,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                  <p className="text-[11px] text-success font-medium flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> Selected from
                     authorized Play Console applications.
                   </p>
@@ -450,7 +450,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   htmlFor="storage-bucket-input"
                   className="text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer"
                 >
-                  <HardDrive className="w-3.5 h-3.5 text-sky-400" />
+                  <HardDrive className="w-3.5 h-3.5 text-primary" />
                   Play Console Cloud Storage Bucket URI
                 </label>
                 <Dialog>
@@ -459,7 +459,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-[11px] text-sky-400 hover:text-sky-300 gap-1 font-medium"
+                        className="h-6 px-2 text-[11px] text-primary hover:text-primary gap-1 font-medium"
                       >
                         <HelpCircle className="w-3.5 h-3.5" /> How to get URI
                       </Button>
@@ -468,7 +468,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <DialogContent className="max-w-lg">
                     <DialogHeader>
                       <DialogTitle className="text-sm font-semibold flex items-center gap-2">
-                        <HardDrive className="w-4 h-4 text-sky-400" /> Copying
+                        <HardDrive className="w-4 h-4 text-primary" /> Copying
                         Play Console Storage URI
                       </DialogTitle>
                       <DialogDescription className="text-xs text-muted-foreground pt-1">
@@ -483,7 +483,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           href="https://play.google.com/console"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-blue-500 underline font-medium"
+                          className="text-primary underline font-medium"
                         >
                           Google Play Console
                         </a>{" "}
@@ -531,7 +531,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         {/* Section 2: Gemini AI Engine Configuration */}
         <div className="rounded-2xl border border-border/70 bg-card/70 backdrop-blur-md hover:border-border transition-colors duration-300 overflow-hidden shadow-xs">
           <div className="p-4 sm:p-5 bg-muted/30 border-b border-border/40 flex items-center gap-3.5">
-            <div className="shrink-0 p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
+            <div className="shrink-0 p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
               <Cpu className="w-5 h-5" />
             </div>
             <div className="space-y-0.5">
@@ -560,7 +560,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-[11px] text-purple-400 hover:text-purple-300 gap-1 font-medium"
+                        className="h-6 px-2 text-[11px] text-primary hover:text-primary gap-1 font-medium"
                       >
                         <HelpCircle className="w-3.5 h-3.5" /> How to get API
                         Key
@@ -570,7 +570,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <DialogContent className="max-w-md">
                     <DialogHeader>
                       <DialogTitle className="text-sm font-semibold flex items-center gap-2">
-                        <Sliders className="w-4 h-4 text-purple-400" /> Getting
+                        <Sliders className="w-4 h-4 text-primary" /> Getting
                         Your Gemini API Key
                       </DialogTitle>
                       <DialogDescription className="text-xs text-muted-foreground pt-1">
@@ -584,7 +584,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           href="https://aistudio.google.com/app/apikey"
                           target="_blank"
                           rel="noreferrer"
-                          className="text-blue-500 underline font-medium"
+                          className="text-primary underline font-medium"
                         >
                           Google AI Studio
                         </a>
@@ -644,7 +644,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   size="sm"
                   onClick={handleFetchModels}
                   disabled={isFetchingModels}
-                  className="h-7 text-xs gap-1.5 font-medium border-purple-500/30 text-purple-400 hover:bg-purple-500/10"
+                  className="h-7 text-xs gap-1.5 font-medium border-primary/30 text-primary hover:bg-primary/10"
                 >
                   <Sliders className="w-3.5 h-3.5" />
                   {isFetchingModels
@@ -654,7 +654,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </div>
 
               {modelFetchStatus && (
-                <p className="text-[11px] text-amber-400 mt-1.5 font-medium font-mono">
+                <p className="text-[11px] text-warning mt-1.5 font-medium font-mono">
                   {modelFetchStatus}
                 </p>
               )}
@@ -682,7 +682,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-emerald-400 mt-1.5 font-medium flex items-center gap-1">
+                <p className="text-[11px] text-success mt-1.5 font-medium flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Selected model will
                   be used for reply generation.
                 </p>

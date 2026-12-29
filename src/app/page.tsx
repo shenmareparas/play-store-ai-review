@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { site, title, description } from "@/lib/site";
 import "./home.css";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   metadataBase: site ? new URL(site) : undefined,
@@ -155,7 +156,10 @@ export default function Home() {
           <a href="#workflow">How it works</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <Launch />
+        <div className="headerActions">
+          <ThemeToggle />
+          <Launch />
+        </div>
       </header>
       <main>
         <section className="intro">
